@@ -80,5 +80,5 @@ services:
 
   networks:
     default:
-      name: kage_server
-      driver: bridge
+      name: ${DOCKER_NETWORK_NAME:-kage_server}
+      external: ${DOCKER_NETWORK_EXTERNAL:-false}

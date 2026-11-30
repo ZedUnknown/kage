@@ -15,10 +15,10 @@
 </script>
 
 <div class="empty empty-state">
-	{@render children()}
 	{#if actionLabel && onAction}
 		<button type="button" {disabled} aria-haspopup="dialog" onclick={onAction}>
 			{actionLabel}
 		</button>
 	{/if}
+	{@render children()}
 </div>

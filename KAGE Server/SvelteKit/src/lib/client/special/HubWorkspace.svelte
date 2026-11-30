@@ -384,8 +384,8 @@
 					{:else}
 						<div class="topology-empty">
 							<span class="empty-icon" aria-hidden="true"><TreeView properties="size-8" /></span>
-							<h3>No nodes yet</h3>
 							<button type="button" class="secondary" onclick={onpairing}>Open pairing</button>
+							<h3>No nodes yet</h3>
 						</div>
 					{/if}
 				</div>

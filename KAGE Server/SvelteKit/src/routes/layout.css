@@ -305,6 +305,9 @@ summary:hover {
 .empty-state p {
 	margin-bottom: 16px;
 }
+.empty-state > button + p {
+	margin: 16px 0 0;
+}
 button.filter-chip {
 	--filter-color: #b7b9ff;
 	--filter-hover: color-mix(in srgb, var(--filter-color) 12%, var(--control-surface));

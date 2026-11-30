@@ -77,3 +77,8 @@ services:
       - "host.docker.internal:host-gateway"
     depends_on: *app-dependencies
     restart: unless-stopped
+
+  networks:
+    default:
+      name: kage_server
+      driver: bridge

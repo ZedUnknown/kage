@@ -78,7 +78,7 @@ services:
     depends_on: *app-dependencies
     restart: unless-stopped
 
-  networks:
-    default:
-      name: ${DOCKER_NETWORK_NAME:-kage_server}
-      external: ${DOCKER_NETWORK_EXTERNAL:-false}
+networks:
+  default:
+    name: ${DOCKER_NETWORK_NAME:-kage_server}
+    external: ${DOCKER_NETWORK_EXTERNAL:-false}

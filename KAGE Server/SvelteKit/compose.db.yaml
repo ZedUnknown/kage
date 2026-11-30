@@ -1,0 +1,83 @@
+# =============================================================================
+# PostgreSQL Deployment (Docker)
+# =============================================================================
+#
+# Optional Docker Compose overlay for running PostgreSQL alongside the
+# application. This file extends compose.yaml rather than replacing it.
+#
+# Adds:
+#   - db: PostgreSQL 17 container.
+#   - Persistent named volume for database storage.
+#   - Automatic database initialization using init-app-db.sql.
+#   - Health check to ensure PostgreSQL is ready before migrations run.
+#
+# Overrides:
+#   - DATABASE_HOST is set to "db" for the application services,
+#     connecting them to the PostgreSQL container instead of an external host.
+#   - DATABASE_PORT is set to 5432.
+#
+# Usage (run from the project root):
+#   docker compose -f compose.yaml -f compose.db.yaml up -d --build
+#
+# Required .env variables:
+#   POSTGRES_ADMIN_PASSWORD
+#   DATABASE_NAME
+#   DATABASE_USER
+#   DATABASE_PASSWORD
+#
+# IMPORTANT:
+#   Initialization scripts execute only when PostgreSQL creates a fresh
+#   data directory. Database data persists across container restarts.
+#
+# =============================================================================
+
+
+services:
+  db:
+    image: postgres:17
+    container_name: ${DOCKER_CONTAINER_PREFIX:?Set DOCKER_CONTAINER_PREFIX in .env}-db
+    environment:
+      # Bootstrap administrator used only by the PostgreSQL container.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_DB: postgres
+
+      # Credentials for the application's least-privilege database role.
+      DATABASE_NAME: ${DATABASE_NAME:?Set DATABASE_NAME in .env}
+      DATABASE_USER: ${DATABASE_USER:?Set DATABASE_USER in .env}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-container-db.sql:/docker-entrypoint-initdb.d/10-init-container-db.sql:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  # Overrides DATABASE_HOST from compose.yaml to point to the
+  # PostgreSQL container instead of the externally configured database host.
+  migrate:
+    environment:
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    environment:
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+
+  worker:
+    environment:
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+
+volumes:
+  postgres_data:

@@ -10,5 +10,3 @@ export function required(name: string): string {
 
 	return value;
 }
-
-export const verificationRequired = () => process.env.EMAIL_VERIFICATION_REQUIRED === 'true';

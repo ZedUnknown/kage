@@ -1,9 +1,9 @@
 <script lang="ts">
+	import Input from '#lib/client/components/common/Input.svelte';
 	import WorkspacePage from '#lib/client/special/WorkspacePage.svelte';
 	import { getWorkspace, createPageActions } from '#lib/client/workspace.svelte.ts';
 	import SignOut from '#lib/client/components/icons/SignOut.svelte';
 	import SensitiveInput from '#lib/client/components/common/SensitiveInput.svelte';
-	import StatusDot from '#lib/client/components/common/StatusDot.svelte';
 
 	const workspace = getWorkspace();
 	const actions = createPageActions(workspace);
@@ -46,18 +46,6 @@
 					<dt>Email address</dt>
 					<dd class="account-email">{workspace.account.email}</dd>
 				</div>
-				<div>
-					<dt>Email verification</dt>
-					<dd>
-						<span
-							class="verification-status"
-							class:verified={!!workspace.account.email_verified_at}
-						>
-							<StatusDot />
-							{workspace.account.email_verified_at ? 'Verified' : 'Not verified'}
-						</span>
-					</dd>
-				</div>
 			</dl>
 		</section>
 
@@ -69,7 +57,7 @@
 				</div>
 				<div class="settings-fields">
 					<label for="full-name">Full name</label>
-					<input
+					<Input
 						id="full-name"
 						name="full_name"
 						autocomplete="name"
@@ -153,7 +141,7 @@
 	}
 	.account-details {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(140px, 1fr);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 24px;
 		margin: 0;
 	}
@@ -169,22 +157,6 @@
 		align-items: center;
 		font-size: 14px;
 		overflow-wrap: anywhere;
-	}
-	.verification-status {
-		display: inline-flex;
-		align-items: center;
-		gap: 7px;
-		padding: 4px 9px;
-		border: 1px solid var(--warning-border);
-		border-radius: 6px;
-		background: var(--warning-surface);
-		color: var(--warning);
-		font-size: 12px;
-	}
-	.verification-status.verified {
-		border-color: var(--success-border);
-		background: var(--success-surface);
-		color: var(--success);
 	}
 	.account-form {
 		gap: 0;

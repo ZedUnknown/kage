@@ -354,7 +354,6 @@ async function cycle() {
 	await expireOccupancy();
 	await pool.query('DELETE FROM kage_rate_limits WHERE expires_at<now()');
 	await pool.query('DELETE FROM kage_sessions WHERE expires_at<now()');
-	await pool.query('DELETE FROM kage_email_verifications WHERE expires_at<now()');
 	await Promise.allSettled(
 		[...connections.values()].map(async (connection) => {
 			try {

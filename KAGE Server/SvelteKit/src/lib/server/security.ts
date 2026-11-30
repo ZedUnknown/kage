@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { required } from './config.ts';
 
 export const token = () => randomBytes(32).toString('base64url');
@@ -29,8 +29,6 @@ export function decrypt(value: string, context: string): string {
 
 	return Buffer.concat([cipher.update(data), cipher.final()]).toString('utf8');
 }
-
-export const verificationHash = (email: string, code: string) => createHmac('sha256', key()).update(`${email}:${code}`).digest('hex');
 
 function derive(password: string, salt: string): Promise<Buffer> {
 	return new Promise((resolve, reject) =>

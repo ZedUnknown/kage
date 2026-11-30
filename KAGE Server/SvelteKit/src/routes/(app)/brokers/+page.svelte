@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Input from '#lib/client/components/common/Input.svelte';
 	import WorkspacePage from '#lib/client/special/WorkspacePage.svelte';
 	import { getWorkspace, createPageActions } from '#lib/client/workspace.svelte.ts';
 	import { date } from '#lib/client/format.ts';
@@ -232,7 +233,7 @@
 											/>
 										</header>
 										<div class="credential-fields">
-											<label>Username<input
+											<label>Username<Input
 													id={`broker-username-${broker.id}`}
 													name="username"
 													autocomplete="username"
@@ -318,10 +319,7 @@
 					disabled={actions.busy}
 					onAction={openRegistration}
 				>
-					<p class="broker-notice">
-						<Info properties="notice-icon size-4" />
-						Add a broker to connect your Hubs and Clients.
-					</p>
+					<p class="broker-empty-message">Add a broker to connect your Hubs and Clients.</p>
 				</EmptyState>
 			{/each}
 		</div>
@@ -340,6 +338,9 @@
 	}
 	:global(.broker-grid > .empty-state) {
 		grid-column: 1 / -1;
+	}
+	.broker-empty-message {
+		color: var(--text);
 	}
 	.broker-card {
 		container-type: inline-size;

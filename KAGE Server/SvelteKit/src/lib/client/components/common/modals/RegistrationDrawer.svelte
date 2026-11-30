@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Input from '../Input.svelte';
 	import { onMount } from 'svelte';
 	import { Toaster, toast } from 'svelte-sonner';
 	import CloseButton from '../CloseButton.svelte';
@@ -122,12 +123,12 @@
 		<div class="drawer-content">
 			<fieldset disabled={busy}>
 				{#if kind === 'brokers'}
-					<label>Broker name<input name="name" required placeholder="Laboratory MQTT" /></label>
-					<label>Hostname<input name="hostname" required placeholder="mqtt.example.com" /></label>
+					<label>Broker name<Input name="name" required placeholder="Laboratory MQTT" /></label>
+					<label>Hostname<Input name="hostname" required placeholder="mqtt.example.com" /></label>
 					<label
-						>TLS port<input name="port" type="number" value="8883" min="1" max="65535" required />
+						>TLS port<Input name="port" type="number" defaultValue={8883} min="1" max="65535" required />
 					</label>
-					<label>Server MQTT username<input name="username" required autocomplete="off" /></label>
+					<label>Server MQTT username<Input name="username" required autocomplete="off" /></label>
 					<div class="form-field">
 						<label for="broker-password">Server MQTT password</label><SensitiveInput
 							id="broker-password"
@@ -144,13 +145,13 @@
 							placeholder="PEM-encoded CA certificate"></textarea>
 					</label>
 				{:else}
-					<label>Display name<input name="name" required /></label>
+					<label>Display name<Input name="name" required /></label>
 					{#if kind === 'hubs'}
 						<label
-							>Hub ID / MQTT username<input
+							>Hub ID / MQTT username<Input
 								name="hub_id"
 								pattern="[A-Za-z0-9_\-]+"
-								maxlength="64"
+								maxlength={64}
 								placeholder="HUB-01"
 								required
 							/>
@@ -169,7 +170,7 @@
 						</div>
 					{:else}
 						<label
-							>Client ID<input
+							>Client ID<Input
 								name="pc_id"
 								oninput={(event) => {
 									event.currentTarget.value = event.currentTarget.value.replace(
@@ -178,7 +179,7 @@
 									);
 								}}
 								pattern="[A-Za-z0-9_\-]+"
-								maxlength="64"
+								maxlength={64}
 								placeholder="PC-01"
 								required
 							/>

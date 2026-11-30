@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Input from '../components/common/Input.svelte';
 	import { tick, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { createPageActions, getWorkspace, type PageActions } from '../workspace.svelte.ts';
@@ -100,7 +101,7 @@
 	>
 		<h2>Save your device credentials</h2>
 		<p>This token is shown only now. Add it to your broker and configure the device.</p>
-		<label>MQTT username<input readonly value={delivery.username} /></label>
+		<label>MQTT username<Input readonly value={delivery.username} /></label>
 		<div class="form-field">
 			<label for="delivery-token">MQTT token</label><SensitiveInput
 				id="delivery-token"

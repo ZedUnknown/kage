@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Input from '../components/common/Input.svelte';
 	import { tick } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
@@ -17,7 +18,6 @@
 	import Devices from '../components/icons/Devices.svelte';
 	import CaretLeft from '../components/icons/CaretLeft.svelte';
 	import HardDrives from '../components/icons/HardDrives.svelte';
-	import MagnifyingGlass from '../components/icons/MagnifyingGlass.svelte';
 	import Search from '../components/common/Search.svelte';
 	import Copy from '../components/icons/Copy.svelte';
 	import DropDown from '../components/common/DropDown.svelte';
@@ -287,16 +287,14 @@
 				<h3>
 					<TreeView properties="size-4" />Network <span class="count-pill">{hubNodes.length}</span>
 				</h3>
-				<label class="node-search"
-					><span class="sr-only">Search nodes</span><span class="search-icon" aria-hidden="true"
-						><MagnifyingGlass properties="size-4" /></span
-					><Search
+				<div class="node-search">
+					<Search
 						placeholder="Search…"
 						aria-label="Search nodes"
 						bind:value={search}
 						aria-describedby="node-search-status"
 					/>
-				</label>
+				</div>
 			</div>
 			<div id="node-search-status" class="search-status" class:searching={!!query} role="status">
 				{#if query}{matchingNodes.size === 0
@@ -533,13 +531,13 @@
 										/>
 									</div>
 									<div class="form-field">
-										<label for="hub-command-delay">Countdown (seconds)</label><input
+										<label for="hub-command-delay">Countdown (seconds)</label><Input
 											id="hub-command-delay"
 											name="delay_seconds"
 											type="number"
 											min="0"
 											max="3600"
-											value="30"
+											defaultValue={30}
 											required
 										/>
 									</div>
@@ -1050,23 +1048,10 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.node-search {
-		position: relative;
 		flex: 1;
 		min-width: 0;
 		max-width: 290px;
 		margin-left: auto;
-	}
-	.search-icon {
-		position: absolute;
-		left: 11px;
-		top: 50%;
-		transform: translateY(-50%);
-		color: var(--muted);
-		pointer-events: none;
-	}
-	.node-search :global(input) {
-		padding-left: 34px;
-		font-size: 12px;
 	}
 	.search-status {
 		flex-shrink: 0;
@@ -1444,7 +1429,7 @@
 	.inspector-section label {
 		font-size: 12px;
 	}
-	.inspector-section input {
+	.inspector-section :global(#hub-command-delay) {
 		font-size: 13px;
 	}
 	.inspector-section form {

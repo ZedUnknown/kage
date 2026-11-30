@@ -185,8 +185,7 @@
 					<div class="plan-legend" role="group" aria-label="Filter by assignment status">
 						<button
 							type="button"
-							class="legend-filter"
-							class:active={statusFilter === 'all'}
+							class="filter-chip"
 							aria-pressed={statusFilter === 'all'}
 							onclick={() => (statusFilter = 'all')}
 						>
@@ -194,8 +193,7 @@
 						</button>
 						<button
 							type="button"
-							class="legend-filter mapped"
-							class:active={statusFilter === 'mapped'}
+							class="filter-chip mapped"
 							aria-pressed={statusFilter === 'mapped'}
 							onclick={() => (statusFilter = 'mapped')}
 						>
@@ -203,8 +201,7 @@
 						</button>
 						<button
 							type="button"
-							class="legend-filter unmapped"
-							class:active={statusFilter === 'unmapped'}
+							class="filter-chip unmapped"
 							aria-pressed={statusFilter === 'unmapped'}
 							onclick={() => (statusFilter = 'unmapped')}
 						>
@@ -212,8 +209,7 @@
 						</button>
 						<button
 							type="button"
-							class="legend-filter unknown"
-							class:active={statusFilter === 'unknown'}
+							class="filter-chip unknown"
 							aria-pressed={statusFilter === 'unknown'}
 							onclick={() => (statusFilter = 'unknown')}
 						>
@@ -410,16 +406,8 @@
 		gap: 6px;
 		min-width: 0;
 	}
-	.search-field :global(.dropdown input),
-	.node-search :global(input) {
-		min-height: 38px;
-		border-color: var(--line);
-		border-radius: 10px;
-		background: var(--surface-deep);
-		font-size: 13px;
-	}
-	.hub-filter :global(.dropdown input) {
-		border-radius: 10px;
+	.search-field {
+		--dropdown-radius: 999px;
 	}
 	.toolbar-secondary {
 		display: flex;
@@ -441,42 +429,16 @@
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 4px;
+		gap: 8px;
 	}
-	button.legend-filter {
-		--status-dot-size: 6px;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		min-height: 32px;
-		padding: 5px 10px;
-		border: 1px solid transparent;
-		border-radius: 999px;
-		background: transparent;
-		color: var(--text-secondary);
-		font-size: 12px;
-		white-space: nowrap;
+	button.filter-chip.mapped {
+		--filter-color: #79e5bc;
 	}
-	button.legend-filter:hover:not(:disabled) {
-		background: var(--surface-raised);
+	button.filter-chip.unmapped {
+		--filter-color: #c3b1f3;
 	}
-	button.legend-filter.active {
-		border-color: var(--line-strong);
-		background: var(--surface-raised);
-		color: var(--text);
-	}
-	button.legend-filter.mapped {
-		--status-dot-color: var(--success);
-	}
-	button.legend-filter.unmapped {
-		--status-dot-color: var(--muted);
-	}
-	button.legend-filter.unknown {
-		--status-dot-color: var(--warning);
-	}
-	.filter-count {
-		color: var(--muted);
-		font-variant-numeric: tabular-nums;
+	button.filter-chip.unknown {
+		--filter-color: #94d7f5;
 	}
 	.mapping-layout {
 		display: grid;
@@ -697,9 +659,6 @@
 	}
 	.node-search {
 		margin-bottom: 8px;
-	}
-	.node-search :global(input) {
-		padding-block: 7px;
 	}
 	.node-options {
 		display: grid;

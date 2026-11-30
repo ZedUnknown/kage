@@ -1,3 +1,25 @@
+# =============================================================================
+# Application Deployment (External PostgreSQL)
+# =============================================================================
+#
+# Starts the application services:
+#   - migrate: Runs database migrations before application startup.
+#   - web:     Runs the main application.
+#   - worker:  Runs the background MQTT worker.
+#
+# PostgreSQL is NOT included. The application connects to an existing
+# PostgreSQL instance using the database credentials and DATABASE_HOST
+# configured in .env.
+#
+# Usage:
+#   docker compose -f compose.yaml up -d --build
+#
+# For a self-contained deployment with PostgreSQL, use compose.db.yaml
+# alongside this file. See the documentation in compose.db.yaml.
+#
+# =============================================================================
+
+
 x-app-environment: &app-environment
   NODE_ENV: production
   HOST: 0.0.0.0

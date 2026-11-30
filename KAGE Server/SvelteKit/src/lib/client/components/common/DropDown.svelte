@@ -3,6 +3,7 @@
     import CaretDown from "../icons/CaretDown.svelte";
     import Check from "../icons/Check.svelte";
     import Spinner from "./Spinner.svelte";
+    import Input from "./Input.svelte";
     import type { DropdownItem, DropdownProps } from "../../types/dropdown.ts";
 
     const uniqueId = $props.id();
@@ -23,7 +24,9 @@
     }: DropdownProps & { searchable?: boolean } = $props();
 
     let root: HTMLDivElement;
-    let control = $state<HTMLInputElement | HTMLButtonElement>()!;
+    let inputControl = $state<HTMLInputElement>();
+    let buttonControl = $state<HTMLButtonElement>();
+    const control = $derived((searchable ? inputControl : buttonControl)!);
     let formSelect: HTMLSelectElement;
     let panel: HTMLDivElement;
 
@@ -148,7 +151,7 @@
     }
 
     function positionPanel() {
-        const rect = root.getBoundingClientRect();
+        const rect = control.getBoundingClientRect();
         const above =
             window.innerHeight - rect.bottom < 200 && rect.top > window.innerHeight - rect.bottom;
 
@@ -252,74 +255,80 @@
         {/each}
     </select>
 
-    {#if searchable}
-        <input
-            {id}
-            bind:this={control}
-            role="combobox"
-            type="text"
-            autocomplete="off"
-            value={expanded ? query : (selected?.label ?? "")}
-            {placeholder}
-            disabled={disabled || loading}
-            aria-label={label}
-            aria-autocomplete="list"
-            aria-expanded={expanded}
-            aria-controls={id + "-options"}
-            aria-activedescendant={expanded && activeOption
-                ? id + "-option-" + activeIndex
-                : undefined}
-            aria-required={required}
-            aria-invalid={invalid}
-            aria-describedby={invalid ? id + "-error" : undefined}
-            onfocus={() => reveal()}
-            onclick={() => {
-                if (!open) reveal();
-            }}
-            oninput={(event) => {
-                query = event.currentTarget.value;
-                open = true;
-                activeIndex = options.findIndex((item) => !item.disabled);
-            }}
-            onkeydown={keydown}
-        />
-    {:else}
-        <button
-            {id}
-            bind:this={control}
-            type="button"
-            role="combobox"
-            class="dropdown-trigger"
-            disabled={disabled || loading}
-            aria-label={label}
-            aria-haspopup="listbox"
-            aria-expanded={expanded}
-            aria-controls={id + "-options"}
-            aria-activedescendant={expanded && activeOption
-                ? id + "-option-" + activeIndex
-                : undefined}
-            aria-required={required}
-            aria-invalid={invalid}
-            aria-describedby={invalid ? id + "-error" : undefined}
-            onclick={() => (open ? close() : reveal())}
-            onkeydown={keydown}
-        >
-            <span class:placeholder={!selected}>
-                {selected?.label ?? placeholder}
-            </span>
-        </button>
-    {/if}
-
-    <span
-        class="caret"
-        aria-hidden="true"
+    <div
+        class="dropdown-control"
+        onfocusin={() => {
+            if (searchable && !open) reveal();
+        }}
     >
-        {#if loading}
-            <Spinner />
+        {#if searchable}
+            <Input
+                {id}
+                bind:element={inputControl}
+                role="combobox"
+                type="text"
+                autocomplete="off"
+                value={expanded ? query : (selected?.label ?? "")}
+                {placeholder}
+                disabled={disabled || loading}
+                aria-label={label}
+                aria-autocomplete="list"
+                aria-expanded={expanded}
+                aria-controls={id + "-options"}
+                aria-activedescendant={expanded && activeOption
+                    ? id + "-option-" + activeIndex
+                    : undefined}
+                aria-required={required}
+                aria-invalid={invalid}
+                aria-describedby={invalid ? id + "-error" : undefined}
+                onclick={() => {
+                    if (!open) reveal();
+                }}
+                oninput={(event) => {
+                    query = event.currentTarget.value;
+                    open = true;
+                    activeIndex = options.findIndex((item) => !item.disabled);
+                }}
+                onkeydown={keydown}
+            />
         {:else}
-            <CaretDown properties="size-4" />
+            <button
+                {id}
+                bind:this={buttonControl}
+                type="button"
+                role="combobox"
+                class="dropdown-trigger"
+                disabled={disabled || loading}
+                aria-label={label}
+                aria-haspopup="listbox"
+                aria-expanded={expanded}
+                aria-controls={id + "-options"}
+                aria-activedescendant={expanded && activeOption
+                    ? id + "-option-" + activeIndex
+                    : undefined}
+                aria-required={required}
+                aria-invalid={invalid}
+                aria-describedby={invalid ? id + "-error" : undefined}
+                onclick={() => (open ? close() : reveal())}
+                onkeydown={keydown}
+            >
+                <span class:placeholder={!selected}>
+                    {selected?.label ?? placeholder}
+                </span>
+            </button>
         {/if}
-    </span>
+
+        <span
+            class="caret"
+            aria-hidden="true"
+        >
+            {#if loading}
+                <Spinner />
+            {:else}
+                <CaretDown properties="size-4" />
+            {/if}
+        </span>
+    </div>
 
     <div
         class="dropdown-panel"
@@ -387,6 +396,7 @@
         position: absolute;
         width: 1px;
         height: 1px;
+        min-height: 0;
         padding: 0;
         margin: -1px;
         overflow: hidden;
@@ -394,13 +404,19 @@
         border: 0;
     }
 
-    .dropdown input,
-    button.dropdown-trigger {
+    .dropdown-control {
+        position: relative;
+        display: grid;
+    }
+
+    .dropdown-control :is(:global(input), button.dropdown-trigger) {
         width: 100%;
-        padding: 10px 38px 10px 12px;
-        border: 1px solid var(--line-strong);
-        border-radius: 8px;
-        background: var(--field);
+        min-height: var(--field-height);
+        padding: var(--field-padding-block) var(--field-padding-inline);
+        padding-inline-end: calc(var(--field-padding-inline) + 22px);
+        border: 1px solid var(--control-border);
+        border-radius: var(--dropdown-radius, 8px);
+        background: var(--control-surface);
         color: var(--text);
         font: inherit;
         line-height: 1.5;
@@ -412,18 +428,22 @@
         font-weight: 400;
     }
 
-    button.dropdown-trigger:hover:not(:disabled) {
-        border-color: #636371;
-        background: var(--field);
+    button.dropdown-trigger > span {
+        overflow-wrap: anywhere;
     }
 
-    .dropdown :is(input, button.dropdown-trigger):focus-visible {
+    .dropdown-control :is(:global(input), button.dropdown-trigger):hover:not(:disabled) {
+        border-color: var(--control-border-hover);
+        background: var(--control-hover);
+    }
+
+    .dropdown-control :is(:global(input), button.dropdown-trigger):focus-visible {
         border-color: var(--accent);
         box-shadow: 0 0 0 3px var(--accent-dim);
         outline: none;
     }
 
-    .dropdown [aria-invalid="true"] {
+    .dropdown-control :is(:global(input), button.dropdown-trigger)[aria-invalid="true"] {
         border-color: var(--accent);
     }
 
@@ -433,9 +453,10 @@
 
     .caret {
         position: absolute;
-        right: 12px;
-        top: 14px;
+        inset-inline-end: var(--field-padding-inline);
+        top: 50%;
         display: flex;
+        transform: translateY(-50%);
         color: var(--muted);
         pointer-events: none;
     }
@@ -458,7 +479,8 @@
         width: 100%;
         justify-content: space-between;
         gap: 12px;
-        padding: 9px 10px;
+        min-height: 34px;
+        padding: 5px 9px;
         border-radius: 5px;
         background: transparent;
         color: var(--text-secondary);

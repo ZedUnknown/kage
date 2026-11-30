@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Input from '#lib/client/components/common/Input.svelte';
 	import { untrack } from 'svelte';
 	import WorkspacePage from '#lib/client/special/WorkspacePage.svelte';
 	import PolicyCard from '#lib/client/special/PolicyCard.svelte';
@@ -72,7 +73,7 @@
 					]}
 				/>
 			</div>
-			<label class="form-field">Countdown (seconds)<input
+			<label class="form-field">Countdown (seconds)<Input
 					name="delay_seconds"
 					type="number"
 					min="10"
@@ -99,7 +100,7 @@
 		ontoggle={(value) => toggle('extension', value)}
 	>
 		{#snippet children(draft, locked)}
-			<label class="form-field">Extension duration (seconds)<input
+			<label class="form-field">Extension duration (seconds)<Input
 					name="extension_duration_seconds"
 					type="number"
 					min="10"
@@ -110,7 +111,7 @@
 					disabled={locked}
 				/>
 			</label>
-			<label class="form-field">Maximum extensions<input
+			<label class="form-field">Maximum extensions<Input
 					name="maximum_extensions"
 					type="number"
 					min="1"
@@ -138,7 +139,7 @@
 		ontoggle={(value) => toggle('offline', value)}
 	>
 		{#snippet children(draft, locked)}
-			<label class="form-field">Disconnect timeout (seconds)<input
+			<label class="form-field">Disconnect timeout (seconds)<Input
 					name="client_disconnect_timeout_seconds"
 					type="number"
 					min="10"
@@ -190,7 +191,7 @@
 		ontoggle={(value) => toggle('activity', value)}
 	>
 		{#snippet children(draft, locked)}
-			<label class="form-field">Inactivity timeout (seconds)<input
+			<label class="form-field">Inactivity timeout (seconds)<Input
 					name="inactivity_timeout_seconds"
 					type="number"
 					min="10"
@@ -201,7 +202,7 @@
 					disabled={locked}
 				/>
 			</label>
-			<label class="form-field">Confirmation timeout (seconds)<input
+			<label class="form-field">Confirmation timeout (seconds)<Input
 					name="confirmation_timeout_seconds"
 					type="number"
 					min="10"

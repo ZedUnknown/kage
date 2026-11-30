@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Input from '#lib/client/components/common/Input.svelte';
 	import { page } from '$app/state';
 	import { provisioningRequest, saveProvisioningFile } from '#lib/client/provisioning.ts';
 
@@ -94,19 +95,19 @@
 			<p>Enter the temporary credentials from your administrator.</p>
 			<form onsubmit={openPortal}>
 				<label
-					>Temporary username <input
+					>Temporary username <Input
 						name="username"
 						autocomplete="username"
-						maxlength="64"
+						maxlength={64}
 						required
 					/></label
 				>
 				<label
-					>Temporary password <input
+					>Temporary password <Input
 						name="password"
 						type="password"
 						autocomplete="current-password"
-						maxlength="64"
+						maxlength={64}
 						required
 					/></label
 				>

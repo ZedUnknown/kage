@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Input from './Input.svelte';
 	import { tick } from 'svelte';
 	import { provisioningRequest, saveProvisioningFile } from '#lib/client/provisioning.ts';
 	import CheckBox from './CheckBox.svelte';
@@ -148,11 +149,11 @@
 				controlled
 				required
 			/>
-			<input
+			<Input
 				type="text"
 				aria-label={`CSV header for column ${index + 1}`}
 				bind:value={column.header}
-				maxlength="64"
+				maxlength={64}
 			/>
 		{/each}
 	</div>
@@ -231,11 +232,11 @@
 		color: var(--muted);
 		font-size: 12px;
 	}
-	.mapping-columns > input {
+	.mapping-columns > :global(input) {
 		border-color: transparent;
 		background: var(--surface-raised);
 	}
-	.mapping-columns > input:focus {
+	.mapping-columns > :global(input):focus {
 		border-color: var(--accent);
 	}
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Input from '#lib/client/components/common/Input.svelte';
 	import WorkspacePage from '#lib/client/special/WorkspacePage.svelte';
 	import { getWorkspace, createPageActions } from '#lib/client/workspace.svelte.ts';
 	import { date } from '#lib/client/format.ts';
@@ -53,12 +54,12 @@
 					].map((command) => ({ value: command, label: command.replaceAll('_', ' ') }))}
 				/>
 			</div>
-			<label>Countdown (seconds)<input
+			<label>Countdown (seconds)<Input
 					name="delay_seconds"
 					type="number"
 					min="0"
 					max="3600"
-					value="30"
+					defaultValue={30}
 					required
 				/>
 			</label>

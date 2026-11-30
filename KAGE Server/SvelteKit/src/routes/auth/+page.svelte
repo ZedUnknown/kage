@@ -1,24 +1,20 @@
 <script lang="ts">
+	import Input from '#lib/client/components/common/Input.svelte';
 	import { onMount } from 'svelte';
 	import KageBrand from '#lib/client/components/common/KageBrand.svelte';
 	import LogoIntro from '#lib/client/components/common/LogoIntro.svelte';
 	import SensitiveInput from '#lib/client/components/common/SensitiveInput.svelte';
 	import { toast } from 'svelte-sonner';
 	import Spinner from '#lib/client/components/common/Spinner.svelte';
-	import type { PageProps } from './$types';
-
-	let { data }: PageProps = $props();
-
 	let registration = $state(false);
 	let busy = $state(false);
-	let email = $state('');
 	let introState = $state<'checking' | 'playing' | 'done'>('checking');
 
 	onMount(() => {
 		introState = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'done' : 'playing';
 	});
 
-	async function request(action: string, body: object) {
+	async function request(action: 'register' | 'login', body: object) {
 		if (busy) return;
 
 		busy = true;
@@ -33,11 +29,7 @@
 
 			if (!response.ok) throw new Error(result.error || 'Request failed');
 
-			if (action === 'verify') {
-				toast.success('Check your inbox for your verification code.');
-			} else {
-				window.location.assign('/');
-			}
+			window.location.assign('/');
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : 'Connection unavailable');
 		} finally {
@@ -81,38 +73,17 @@
 		</p>
 		<form onsubmit={submit}>
 			{#if registration}<label
-					>Full name<input name="full_name" autocomplete="name" required maxlength="128" />
+					>Full name<Input name="full_name" autocomplete="name" required maxlength={128} />
 				</label>{/if}
 			<label
-				>Email address<input
+				>Email address<Input
 					name="email"
 					type="email"
 					autocomplete="email"
-					bind:value={email}
 					required
-					maxlength="254"
+					maxlength={254}
 				/>
 			</label>
-			{#if registration && data.verificationRequired}
-				<button
-					type="button"
-					class="secondary"
-					disabled={busy || !email}
-					onclick={() => request('verify', { email })}
-				>
-					Send verification code
-				</button>
-				<label
-					>Verification code<input
-						name="code"
-						inputmode="numeric"
-						autocomplete="one-time-code"
-						required
-						pattern="[0-9]{6}"
-						maxlength="6"
-					/>
-				</label>
-			{/if}
 			<div class="form-field">
 				<label for="auth-password">Password</label><SensitiveInput
 					id="auth-password"
@@ -124,11 +95,7 @@
 					required
 				/>
 			</div>
-			{#if registration}<small
-					>At least 12 characters. {data.verificationRequired
-						? ''
-						: 'Email verification is currently disabled.'}
-				</small>{/if}
+			{#if registration}<small>At least 12 characters.</small>{/if}
 			<button disabled={busy}
 				>{#if busy}<Spinner />{/if}{busy
 					? 'Working...'

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Input from './Input.svelte';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import Eye from '../icons/Eye.svelte';
 	import EyeSlash from '../icons/EyeSlash.svelte';
@@ -29,7 +30,7 @@
 </script>
 
 <div class="sensitive-input {outerClassName}">
-	<input
+	<Input
 		{...inputProps}
 		{id}
 		class={inputClassName}
@@ -60,13 +61,19 @@
 		width: 100%;
 		min-width: 0;
 	}
-	.sensitive-input:has(button) input {
-		padding-right: 48px;
+	.sensitive-input:has(button) :global(input) {
+		padding-inline-end: var(--field-height);
 	}
-	.sensitive-input button {
+	.sensitive-input button.icon-button {
+		--toggle-size: calc(var(--field-height) - 4px);
 		position: absolute;
 		top: 50%;
-		right: 4px;
+		inset-inline-end: 2px;
+		width: var(--toggle-size);
+		min-width: var(--toggle-size);
+		height: var(--toggle-size);
+		min-height: var(--toggle-size);
+		padding: 6px;
 		transform: translateY(-50%);
 	}
 </style>

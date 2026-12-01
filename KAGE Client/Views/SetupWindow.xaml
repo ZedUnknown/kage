@@ -176,6 +176,36 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="TokenVisibilityToggle" TargetType="Button">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#AAA4A8"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ToggleSurface" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ToggleSurface" Property="Background" Value="#2D292F"/>
+                                <Setter Property="Foreground" Value="#F4F2F0"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ToggleSurface" Property="Background" Value="#38323A"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="SetupCheckBox" TargetType="CheckBox">
             <Setter Property="Foreground" Value="#F4F2F0"/>
             <Setter Property="FontFamily" Value="{StaticResource RajdhaniFont}"/>
@@ -542,7 +572,13 @@
                                                     <Label Content="Client MQTT username" Target="{Binding ElementName=MqttUsernameBox}" Padding="0" Margin="0,0,0,9" Foreground="#EAE7E7" FontSize="12"/>
                                                     <TextBox x:Name="MqttUsernameBox" Style="{StaticResource SetupInput}" Margin="0,0,0,14" AutomationProperties.Name="Client MQTT username"/>
                                                     <Label Content="Client MQTT token" Target="{Binding ElementName=MqttTokenBox}" Padding="0" Margin="0,0,0,9" Foreground="#EAE7E7" FontSize="12"/>
-                                                    <PasswordBox x:Name="MqttTokenBox" Style="{StaticResource SetupTokenInput}" Margin="0,0,0,14" AutomationProperties.Name="MQTT token"/>
+                                                    <Grid Margin="0,0,0,14">
+                                                        <PasswordBox x:Name="MqttTokenBox" Style="{StaticResource SetupTokenInput}" Padding="12,10,44,10" AutomationProperties.Name="MQTT token"/>
+                                                        <TextBox x:Name="MqttTokenVisibleBox" Style="{StaticResource SetupInput}" Padding="12,10,44,10" Visibility="Collapsed" AutomationProperties.Name="MQTT token"/>
+                                                        <Button x:Name="MqttTokenToggleButton" Style="{StaticResource TokenVisibilityToggle}" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="1" Click="MqttTokenToggleButton_Click" ToolTip="Show MQTT token" AutomationProperties.Name="Show MQTT token">
+                                                            <ui:SymbolIcon x:Name="MqttTokenToggleIcon" Symbol="Eye24" FontSize="17"/>
+                                                        </Button>
+                                                    </Grid>
                                                     <TextBlock Text="Use the username and token confirmed under Clients in KAGE, not the Hub or admin account. Your assigned Hub and PC are retrieved automatically. Credentials are case-sensitive." Style="{StaticResource StatusMessage}" Margin="0,0,0,14"/>
                                                     <ui:Button x:Name="ImportSetupButton" Content="Import setup file" Margin="0,0,0,12" Click="ImportSetupButton_Click"/>
                                                     <ui:Button x:Name="ServerConnectButton" Style="{StaticResource ServerAction}" Appearance="Primary" Click="ServerConnectButton_Click"/>

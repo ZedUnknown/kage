@@ -25,6 +25,8 @@ public partial class SetupWindow : FluentWindow {
     private string? _hubId = null;
     private string? _pcId = null;
     private bool _isPendingRequest;
+    private bool _syncingToken;
+    private bool _isTokenVisible;
     private SetupFile? _importedSetup;
     private sealed record SetupFile(int Version, string Kind, string HubId, string PcId, MqttConfig Mqtt, string ProvisioningPassword);
 
@@ -39,7 +41,8 @@ public partial class SetupWindow : FluentWindow {
             ResetAfterServerChange();
         };
         MqttUsernameBox.TextChanged += (_, _) => ResetAfterServerChange();
-        MqttTokenBox.PasswordChanged += (_, _) => ResetAfterServerChange();
+        MqttTokenBox.PasswordChanged += (_, _) => SyncTokenFromPasswordBox();
+        MqttTokenVisibleBox.TextChanged += (_, _) => SyncTokenFromVisibleBox();
         MqttPortBox.TextChanged += (_, _) => ResetAfterServerChange();
         MqttCertificateBox.TextChanged += (_, _) => ResetAfterServerChange();
         MqttCertificateModeBox.SelectionChanged += (_, _) => {
@@ -115,6 +118,52 @@ public partial class SetupWindow : FluentWindow {
             MqttPortBox.Text = useTls ? "8883" : "1883";
         MqttCertificateArea.IsEnabled = useTls;
         ResetAfterServerChange();
+    }
+
+    private void SyncTokenFromPasswordBox() {
+        if (_syncingToken) return;
+        _syncingToken = true;
+        try {
+            if (MqttTokenVisibleBox.Text != MqttTokenBox.Password) {
+                MqttTokenVisibleBox.Text = MqttTokenBox.Password;
+            }
+        }
+        finally { _syncingToken = false; }
+        ResetAfterServerChange();
+    }
+
+    private void SyncTokenFromVisibleBox() {
+        if (_syncingToken) return;
+        _syncingToken = true;
+        try {
+            if (MqttTokenBox.Password != MqttTokenVisibleBox.Text) {
+                MqttTokenBox.Password = MqttTokenVisibleBox.Text;
+            }
+        }
+        finally { _syncingToken = false; }
+        ResetAfterServerChange();
+    }
+
+    private void MqttTokenToggleButton_Click(object sender, RoutedEventArgs e) {
+        _isTokenVisible = !_isTokenVisible;
+        if (_isTokenVisible) {
+            MqttTokenVisibleBox.Text = MqttTokenBox.Password;
+            MqttTokenBox.Visibility = Visibility.Collapsed;
+            MqttTokenVisibleBox.Visibility = Visibility.Visible;
+            MqttTokenToggleIcon.Symbol = SymbolRegular.EyeOff24;
+            MqttTokenToggleButton.ToolTip = "Hide MQTT token";
+            System.Windows.Automation.AutomationProperties.SetName(MqttTokenToggleButton, "Hide MQTT token");
+            MqttTokenVisibleBox.Focus();
+            MqttTokenVisibleBox.CaretIndex = MqttTokenVisibleBox.Text.Length;
+        } else {
+            MqttTokenBox.Password = MqttTokenVisibleBox.Text;
+            MqttTokenVisibleBox.Visibility = Visibility.Collapsed;
+            MqttTokenBox.Visibility = Visibility.Visible;
+            MqttTokenToggleIcon.Symbol = SymbolRegular.Eye24;
+            MqttTokenToggleButton.ToolTip = "Show MQTT token";
+            System.Windows.Automation.AutomationProperties.SetName(MqttTokenToggleButton, "Show MQTT token");
+            MqttTokenBox.Focus();
+        }
     }
 
     private async void ImportSetupButton_Click(object sender, RoutedEventArgs e) {
@@ -278,6 +327,8 @@ public partial class SetupWindow : FluentWindow {
         MqttCertificateArea.IsEnabled = !isPending && MqttTlsBox.IsChecked == true;
         MqttUsernameBox.IsEnabled = !isPending;
         MqttTokenBox.IsEnabled = !isPending;
+        MqttTokenVisibleBox.IsEnabled = !isPending;
+        MqttTokenToggleButton.IsEnabled = !isPending;
         ImportSetupButton.IsEnabled = !isPending;
         ServerConnectButton.IsEnabled = !isPending;
         ServerNextButton.IsEnabled = !isPending;

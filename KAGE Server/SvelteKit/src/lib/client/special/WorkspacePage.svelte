@@ -73,11 +73,13 @@
 			disabled={workspace.refreshing}
 			onclick={workspace.refresh}
 		>
-			<span aria-hidden="true"
-				>{#if workspace.refreshing}<Spinner />{:else}<ArrowCounterClockwise
-						properties="size-4"
-					/>{/if}</span
-			>{workspace.refreshing ? 'Refreshing...' : 'Refresh'}
+			<span aria-hidden="true">
+				{#if workspace.refreshing}
+					<Spinner spinDirection="left"></Spinner>
+				{:else}
+					<ArrowCounterClockwise properties="size-4"></ArrowCounterClockwise>
+				{/if}
+			</span>
 		</button>
 		{#if registration}
 			<button

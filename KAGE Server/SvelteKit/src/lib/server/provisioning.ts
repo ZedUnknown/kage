@@ -5,6 +5,10 @@ import { pool, transaction } from './db/postgres.ts';
 import { clientTopics } from './mqtt/acl.ts';
 import { decrypt, digest, encrypt } from './security.ts';
 import { InputError, object, text, uuid } from './validation.ts';
+import { all } from '@wordlist/english-eff/all';
+import { RandomWords } from "@wordlist/random";
+
+const randomWG = new RandomWords(all);
 
 const devices = `SELECT d.id,d.tenant_id,d.broker_id,d.username,d.token_encrypted,d.status,d.rotated_at,
 	d.provisioning_password_encrypted,COALESCE(h.hub_id,ch.hub_id) AS hub_code,c.pc_id,
@@ -221,6 +225,12 @@ async function setupFile(db: pg.PoolClient, device: Device) {
 	);
 }
 
+const ACTIVE_PORTAL_FILE_EXISTS = `EXISTS (
+	SELECT 1 FROM kage_provisioning_portal_files f
+	JOIN kage_device_credentials d ON d.id=f.credential_id AND d.rotated_at=f.credential_rotated_at
+	WHERE f.portal_id=p.id AND d.status<>'revoked'
+)`;
+
 async function managePortal(admin: Account, input: Record<string, unknown>, origin: string) {
 	const hubId = uuid(input.id);
 	const tenant = admin.tenant_id;
@@ -235,23 +245,87 @@ async function managePortal(admin: Account, input: Record<string, unknown>, orig
 			ORDER BY c.id IS NOT NULL,code`,
 			[tenant, hubId]
 		);
-		return { files: rows };
-	}
-
-	if (!origin.startsWith('https://'))
-		throw new InputError('Setup links require an HTTPS KAGE address.');
-	const fileId = input.file === undefined ? null : uuid(input.file);
-	const username = `setup-${randomBytes(5).toString('hex')}`;
-	const password = randomBytes(16).toString('base64url');
-	return transaction(async (db) => {
-		const hub = await db.query(
-			'SELECT id FROM kage_hubs WHERE tenant_id=$1 AND id=$2 FOR KEY SHARE',
+		if (!rows.length) return { files: rows };
+		const { rows: activeFiles } = await pool.query<{
+			portal_id: string;
+			username: string;
+			expires_at: string;
+			credential_id: string;
+			code: string;
+		}>(
+			`SELECT p.id AS portal_id,p.username,p.expires_at,d.id AS credential_id,
+				COALESCE(c.pc_id,h.hub_id) AS code
+			FROM kage_provisioning_portals p
+			JOIN kage_hubs h ON h.id=p.hub_id
+			JOIN kage_provisioning_portal_files f ON f.portal_id=p.id
+			JOIN kage_device_credentials d ON d.id=f.credential_id AND d.rotated_at=f.credential_rotated_at
+			LEFT JOIN kage_clients c ON c.tenant_id=d.tenant_id AND c.id=d.client_id
+			WHERE h.tenant_id=$1 AND h.id=$2 AND p.expires_at>now() AND d.status<>'revoked'
+			ORDER BY p.expires_at DESC,c.id IS NOT NULL,code`,
 			[tenant, hubId]
 		);
-		if (!hub.rowCount) throw new InputError('Hub not found', 404);
-		await db.query('DELETE FROM kage_provisioning_portals WHERE hub_id=$1 AND expires_at<=now()', [
+		if (!activeFiles.length) return { files: rows };
+		const portalId = activeFiles[0].portal_id;
+		const portalFiles = activeFiles.filter((file) => file.portal_id === portalId);
+		const url = new URL(`/provisioning/${portalId}`, origin);
+		if (portalFiles.length === 1 && rows.length > 1)
+			url.searchParams.set('file', portalFiles[0].credential_id);
+		return {
+			files: rows,
+			active: {
+				id: portalId,
+				url: url.href,
+				username: portalFiles[0].username,
+				expires_at: portalFiles[0].expires_at,
+				file_count: portalFiles.length,
+				codes: portalFiles.map((file) => file.code)
+			}
+		};
+	}
+
+	if (input.action === 'portal_revoke') {
+		return transaction(async (db) => {
+			const hub = await db.query(
+				'SELECT id FROM kage_hubs WHERE tenant_id=$1 AND id=$2 FOR UPDATE',
+				[tenant, hubId]
+			);
+			if (!hub.rowCount) throw new InputError('Hub not found', 404);
+			const deleted = await db.query(
+				'DELETE FROM kage_provisioning_portals WHERE hub_id=$1 RETURNING id',
+				[hubId]
+			);
+			if (deleted.rowCount) await audit(db, admin, 'provisioning.revoke_portal', hubId);
+			return { revoked: (deleted.rowCount ?? 0) > 0 };
+		});
+	}
+
+	if (!/^https?:\/\//.test(origin))
+		throw new InputError('Setup links require an HTTP or HTTPS KAGE address.');
+	const fileId = input.file === undefined ? null : uuid(input.file);
+	const username = `setup-${randomBytes(2).toString('hex')}`;
+	// const password = randomBytes(16).toString('base64url');
+	const password = (await randomWG.generate(3)).join("-");
+	return transaction(async (db) => {
+		const hub = await db.query('SELECT id FROM kage_hubs WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [
+			tenant,
 			hubId
 		]);
+		if (!hub.rowCount) throw new InputError('Hub not found', 404);
+		await db.query(
+			`DELETE FROM kage_provisioning_portals p
+			WHERE p.hub_id=$1 AND (p.expires_at<=now() OR NOT ${ACTIVE_PORTAL_FILE_EXISTS})`,
+			[hubId]
+		);
+		const existing = await db.query(
+			'SELECT 1 FROM kage_provisioning_portals WHERE hub_id=$1 LIMIT 1',
+			[hubId]
+		);
+		if (existing.rowCount) {
+			throw new InputError(
+				'An active provisioning link already exists for this Hub. Revoke it before creating a new one.',
+				409
+			);
+		}
 		const {
 			rows: [portal]
 		} = await db.query(
@@ -273,6 +347,7 @@ async function managePortal(admin: Account, input: Record<string, unknown>, orig
 		const url = new URL(`/provisioning/${portal.id}`, origin);
 		if (fileId) url.searchParams.set('file', fileId);
 		return {
+			id: portal.id,
 			url: url.href,
 			username,
 			password,
@@ -347,7 +422,11 @@ export async function manageProvisioning(
 	if (input.action === 'export_authentication' || input.action === 'export_authorization') {
 		return exportBroker(admin, input, input.action === 'export_authentication');
 	}
-	if (input.action === 'portal_list' || input.action === 'portal_share')
+	if (
+		input.action === 'portal_list' ||
+		input.action === 'portal_share' ||
+		input.action === 'portal_revoke'
+	)
 		return managePortal(admin, input, origin);
 	if (!['download', 'share', 'password'].includes(String(input.action)))
 		throw new InputError('Invalid provisioning action');
@@ -370,8 +449,8 @@ export async function manageProvisioning(
 			return { password };
 		}
 		if (input.action === 'share') {
-			if (!origin.startsWith('https://'))
-				throw new InputError('Setup links require an HTTPS KAGE address.');
+			if (!/^https?:\/\//.test(origin))
+				throw new InputError('Setup links require an HTTP or HTTPS KAGE address.');
 			const username = `setup-${randomBytes(5).toString('hex')}`;
 			const password = randomBytes(16).toString('base64url');
 			const { rows } = await db.query(

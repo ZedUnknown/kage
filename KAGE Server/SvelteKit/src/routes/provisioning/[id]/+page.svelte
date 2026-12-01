@@ -86,11 +86,11 @@
 							onclick={() => download(file)}>Download</button
 						>
 					</li>
+					{#if status}<p role="status">{status}</p>{/if}
 				{:else}
 					<li>No setup files remain on this link.</li>
 				{/each}
 			</ul>
-			{#if status}<p role="status">{status}</p>{/if}
 		{:else}
 			<p>Enter the temporary credentials from your administrator.</p>
 			<form onsubmit={openPortal}>

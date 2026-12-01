@@ -19,6 +19,7 @@ public partial class CommandManager {
     public event EventHandler<string>? ExecutionFailed;
 
     public const bool safetyButton = true; // safety button during development to prevent accidental lock/logout during testing
+    public const bool lockKeyboard = true; // Block keyboard input while the countdown overlay is visible.
 
     public bool ShowSafetyButton => safetyButton;
 

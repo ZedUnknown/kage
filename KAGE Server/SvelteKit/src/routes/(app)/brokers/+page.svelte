@@ -9,7 +9,9 @@
 	import DeleteAction from '#lib/client/components/common/DeleteAction.svelte';
 	import Copy from '#lib/client/components/icons/Copy.svelte';
 	import DownloadSimple from '#lib/client/components/icons/DownloadSimple.svelte';
-	import BrokerExport from '#lib/client/components/common/BrokerExport.svelte';
+	import BrokerExport, {
+		type ExportDevice
+	} from '#lib/client/components/common/BrokerExport.svelte';
 	import HardDrives from '#lib/client/components/icons/HardDrives.svelte';
 	import InformationSummary from '#lib/client/components/common/InformationSummary.svelte';
 	import CloseButton from '#lib/client/components/common/CloseButton.svelte';
@@ -24,7 +26,9 @@
 	const actions = createPageActions(workspace);
 	const { action } = actions;
 	let testingBroker = $state<string | null>(null);
-	const brokerControlsBusy = $derived(workspace.busy || workspace.refreshing || testingBroker !== null);
+	const brokerControlsBusy = $derived(
+		workspace.busy || workspace.refreshing || testingBroker !== null
+	);
 	let testingKind = $state<'test_connection' | 'test_acl'>('test_connection');
 	let editingBroker = $state<string | null>(null);
 	const statusLabels: Record<string, string> = {
@@ -37,6 +41,32 @@
 
 	function statusLabel(state: string) {
 		return statusLabels[state] || 'Unknown';
+	}
+
+	function devicesForBroker(brokerId: string): ExportDevice[] {
+		return [
+			...overview.hubs
+				.filter((hub) => hub.broker_id === brokerId && hub.credential_status !== 'revoked')
+				.map((hub) => ({
+					id: hub.id,
+					kind: 'hub' as const,
+					code: hub.hub_id,
+					name: hub.name,
+					username: hub.username,
+					credential_status: hub.credential_status
+				})),
+			...overview.clients
+				.filter((client) => client.broker_id === brokerId && client.credential_status !== 'revoked')
+				.map((client) => ({
+					id: client.id,
+					kind: 'client' as const,
+					code: client.pc_id,
+					name: client.name,
+					username: client.username,
+					credential_status: client.credential_status,
+					hub_code: client.hub_code
+				}))
+		];
 	}
 
 	async function editCredentials(id: string) {
@@ -103,217 +133,253 @@
 >
 	{#snippet children(openRegistration)}
 		<div class="broker-grid">
-		{#each overview.brokers as broker (broker.id)}
-			{@const status = broker.enabled ? broker.connection_state : 'disabled'}
-			{@const hasDevice = [...overview.hubs, ...overview.clients].some(
-				(device) => device.broker_id === broker.id && device.credential_status !== 'revoked'
-			)}
-			<section
-				class="panel broker-card"
-				class:broker-disabled={!broker.enabled}
-				aria-label={broker.name}
-			>
-				<header class="broker-header">
-					<div class="broker-heading">
-						<span class="broker-icon" data-state={status} role="img" aria-label={`Broker status: ${statusLabel(status)}`} title={statusLabel(status)}>
-							<HardDrives properties="size-7" />
-						</span>
-						<h2 class="broker-title" title={broker.name}>{broker.name}</h2>
-					</div>
-					<div class="broker-toggle">
-						<Switch
-							checked={broker.enabled}
-							disabled={brokerControlsBusy}
-							controlled
-							label={`${broker.enabled ? 'Disable' : 'Enable'} ${broker.name}`}
-							onchange={async () => {
-								if (brokerControlsBusy) return;
-
-								if (await action('brokers', { action: 'toggle', id: broker.id })) {
-									if (editingBroker === broker.id) editingBroker = null;
-								}
-							}}
-						/>
-					</div>
-				</header>
-				<div class="broker-content">
-					<details class="connection-details">
-						<InformationSummary label="MQTT Connection Information" />
-						<div class="connection-information">
-							<dl>
-								<div class="connection-row">
-									<dt>Address:</dt>
-									<dd class="address-value">
-										<span>{broker.hostname}</span>
-										<button
-											type="button"
-											class="icon-button copy-address"
-											aria-label={`Copy address for ${broker.name}`}
-											title="Copy address"
-											disabled={!broker.enabled}
-											onclick={() => copyAddress(broker.hostname)}
-										>
-											<Copy properties="size-4" />
-										</button>
-									</dd>
-								</div>
-								<div class="connection-row">
-									<dt>Port:</dt>
-									<dd>{broker.port}</dd>
-								</div>
-								<div class="connection-row">
-									<dt>TLS/SSL:</dt>
-									<dd>{broker.tls ? 'Enabled' : 'Development only'}</dd>
-								</div>
-								<div class="connection-row">
-									<dt>CA Certificate:</dt>
-									<dd>
-										{#if broker.ca_certificate}
-											<a
-												class="certificate-download"
-												href={`data:application/x-pem-file;charset=utf-8,${encodeURIComponent(broker.ca_certificate)}`}
-												download={`${broker.id}-ca.pem`}
-												aria-label={`Download CA certificate for ${broker.name}`}
-												title="Download CA certificate"
-											>
-												<DownloadSimple properties="size-4" />
-											</a>
-											<span class="certificate-expiry">{broker.ca_certificate_expires_at
-													? `Expires: ${broker.ca_certificate_expires_at.slice(0, 10)}`
-													: 'Expiration unavailable'}
-											</span>
-										{:else}
-											System trust store
-										{/if}
-									</dd>
-								</div>
-								<div class="connection-row">
-									<dt>Last connected:</dt>
-									<dd>{date(broker.last_seen)}</dd>
-								</div>
-								<div class="connection-row">
-									<dt>Device permissions:</dt>
-									<dd>{broker.acl_confirmed ? 'Passed' : 'Required before device traffic'}</dd>
-								</div>
-							</dl>
-							<div class="actions credential-actions">
-								<button
-									id={`broker-credentials-button-${broker.id}`}
-									type="button"
-									class="secondary"
-									disabled={actions.busy || testingBroker !== null || !broker.enabled}
-									aria-expanded={editingBroker === broker.id}
-									aria-controls={`broker-credentials-${broker.id}`}
-									onclick={() => editCredentials(broker.id)}
-								>
-									<span aria-hidden="true"><Gear properties="size-4" /></span>Change server credentials
-								</button>
-								<DeleteAction
-									label=""
-									title={`Delete ${broker.name}?`}
-									message={`This permanently removes the broker connection and its command history from KAGE. Events and audit history are kept. Delete its hubs first (${overview.hubs.filter((hub) => hub.broker_id === broker.id).length} remaining). Your external MQTT broker is unaffected.`}
-									disabled={actions.busy || testingBroker !== null}
-									onconfirm={(toasterId) =>
-										action('brokers', { action: 'delete', id: broker.id }, toasterId)}
-								/>
-							</div>
-							<div id={`broker-credentials-${broker.id}`}>
-								{#if editingBroker === broker.id && broker.enabled}
-									<form
-										class="credential-editor"
-										aria-labelledby={`broker-credentials-title-${broker.id}`}
-										onsubmit={(event) => saveCredentials(event, broker.id)}
-									>
-										<header class="credential-editor-header">
-											<h3 id={`broker-credentials-title-${broker.id}`}>Server credentials</h3>
-											<CloseButton
-												aria-label="Close server credentials editor"
-												disabled={actions.busy}
-												onclick={() => closeCredentials(broker.id)}
-											/>
-										</header>
-										<div class="credential-fields">
-											<label>Username<Input
-													id={`broker-username-${broker.id}`}
-													name="username"
-													autocomplete="username"
-													value={broker.username || ''}
-													disabled={actions.busy}
-													required
-												/>
-											</label>
-											<div class="form-field">
-												<label for={`broker-password-${broker.id}`}>New password</label>
-												<SensitiveInput
-													id={`broker-password-${broker.id}`}
-													name="password"
-													type="password"
-													autocomplete="new-password"
-													disabled={actions.busy}
-													required
-												/>
-											</div>
-										</div>
-										<div class="actions editor-actions">
-											<button type="submit" disabled={actions.busy || !broker.enabled}>{actions.busy ? 'Saving...' : 'Save credentials'}</button>
-										</div>
-									</form>
-								{/if}
-							</div>
+			{#each overview.brokers as broker (broker.id)}
+				{@const status = broker.enabled ? broker.connection_state : 'disabled'}
+				{@const hasDevice = [...overview.hubs, ...overview.clients].some(
+					(device) => device.broker_id === broker.id && device.credential_status !== 'revoked'
+				)}
+				<section
+					class="panel broker-card"
+					class:broker-disabled={!broker.enabled}
+					aria-label={broker.name}
+				>
+					<header class="broker-header">
+						<div class="broker-heading">
+							<span
+								class="broker-icon"
+								data-state={status}
+								role="img"
+								aria-label={`Broker status: ${statusLabel(status)}`}
+								title={statusLabel(status)}
+							>
+								<HardDrives properties="size-7" />
+							</span>
+							<h2 class="broker-title" title={broker.name}>{broker.name}</h2>
 						</div>
-					</details>
-				</div>
-				<footer class="broker-footer">
-					<div class="actions broker-controls" class:has-export={workspace.account.role === 'admin'}>
-						<button
-							type="button"
-							disabled={brokerControlsBusy || !broker.enabled}
-							aria-label={testingBroker === broker.id && testingKind === 'test_connection' ? 'Testing connection' : 'Test connection'}
-							title="Check the broker connection using saved server credentials. No Hub or Client needed."
-							onclick={() => testBroker(broker.id, 'test_connection')}
-						>
-							<span class="broker-action-label">{testingBroker === broker.id && testingKind === 'test_connection'
-								? 'Testing connection...'
-								: 'Test connection'}</span>
-							<span class="broker-action-short" aria-hidden="true">{testingBroker === broker.id && testingKind === 'test_connection' ? 'Testing…' : 'Connection'}</span>
-						</button>
-						<button
-							type="button"
-							class="secondary"
-							disabled={brokerControlsBusy || !broker.enabled || !hasDevice}
-							aria-label={testingBroker === broker.id && testingKind === 'test_acl' ? 'Testing permissions' : 'Test device permissions'}
-							title={hasDevice
-								? 'Test device topic delivery and access restrictions. Physical devices can be offline.'
-								: 'Register a Hub or Client and provision its broker credentials to test device permissions.'}
-							onclick={() => testBroker(broker.id, 'test_acl')}
-						>
-							<span class="broker-action-label">{testingBroker === broker.id && testingKind === 'test_acl'
-								? 'Testing permissions...'
-								: 'Test device permissions'}</span>
-							<span class="broker-action-short" aria-hidden="true">{testingBroker === broker.id && testingKind === 'test_acl' ? 'Testing…' : 'Permissions'}</span>
-						</button>
-						{#if workspace.account.role === 'admin'}
-							<div class="broker-export"><BrokerExport brokerId={broker.id} brokerName={broker.name} /></div>
-						{/if}
+						<div class="broker-toggle">
+							<Switch
+								checked={broker.enabled}
+								disabled={brokerControlsBusy}
+								controlled
+								label={`${broker.enabled ? 'Disable' : 'Enable'} ${broker.name}`}
+								onchange={async () => {
+									if (brokerControlsBusy) return;
+
+									if (await action('brokers', { action: 'toggle', id: broker.id })) {
+										if (editingBroker === broker.id) editingBroker = null;
+									}
+								}}
+							/>
+						</div>
+					</header>
+					<div class="broker-content">
+						<details class="connection-details">
+							<InformationSummary label="MQTT Connection Information" />
+							<div class="connection-information">
+								<dl>
+									<div class="connection-row">
+										<dt>Address:</dt>
+										<dd class="address-value">
+											<span>{broker.hostname}</span>
+											<button
+												type="button"
+												class="icon-button copy-address"
+												aria-label={`Copy address for ${broker.name}`}
+												title="Copy address"
+												disabled={!broker.enabled}
+												onclick={() => copyAddress(broker.hostname)}
+											>
+												<Copy properties="size-4" />
+											</button>
+										</dd>
+									</div>
+									<div class="connection-row">
+										<dt>Port:</dt>
+										<dd>{broker.port}</dd>
+									</div>
+									<div class="connection-row">
+										<dt>TLS/SSL:</dt>
+										<dd>{broker.tls ? 'Enabled' : 'Development only'}</dd>
+									</div>
+									<div class="connection-row">
+										<dt>CA Certificate:</dt>
+										<dd>
+											{#if broker.ca_certificate}
+												<a
+													class="certificate-download"
+													href={`data:application/x-pem-file;charset=utf-8,${encodeURIComponent(broker.ca_certificate)}`}
+													download={`${broker.id}-ca.pem`}
+													aria-label={`Download CA certificate for ${broker.name}`}
+													title="Download CA certificate"
+												>
+													<DownloadSimple properties="size-4" />
+												</a>
+												<span class="certificate-expiry"
+													>{broker.ca_certificate_expires_at
+														? `Expires: ${broker.ca_certificate_expires_at.slice(0, 10)}`
+														: 'Expiration unavailable'}
+												</span>
+											{:else}
+												System trust store
+											{/if}
+										</dd>
+									</div>
+									<div class="connection-row">
+										<dt>Last connected:</dt>
+										<dd>{date(broker.last_seen)}</dd>
+									</div>
+									<div class="connection-row">
+										<dt>Device permissions:</dt>
+										<dd>{broker.acl_confirmed ? 'Passed' : 'Required before device traffic'}</dd>
+									</div>
+								</dl>
+								<div class="actions credential-actions">
+									<button
+										id={`broker-credentials-button-${broker.id}`}
+										type="button"
+										class="secondary"
+										disabled={actions.busy || testingBroker !== null || !broker.enabled}
+										aria-expanded={editingBroker === broker.id}
+										aria-controls={`broker-credentials-${broker.id}`}
+										onclick={() => editCredentials(broker.id)}
+									>
+										<span aria-hidden="true"><Gear properties="size-4" /></span>Change server
+										credentials
+									</button>
+									<DeleteAction
+										label=""
+										title={`Delete ${broker.name}?`}
+										message={`This permanently removes the broker connection and its command history from KAGE. Events and audit history are kept. Delete its hubs first (${overview.hubs.filter((hub) => hub.broker_id === broker.id).length} remaining). Your external MQTT broker is unaffected.`}
+										disabled={actions.busy || testingBroker !== null}
+										onconfirm={(toasterId) =>
+											action('brokers', { action: 'delete', id: broker.id }, toasterId)}
+									/>
+								</div>
+								<div id={`broker-credentials-${broker.id}`}>
+									{#if editingBroker === broker.id && broker.enabled}
+										<form
+											class="credential-editor"
+											aria-labelledby={`broker-credentials-title-${broker.id}`}
+											onsubmit={(event) => saveCredentials(event, broker.id)}
+										>
+											<header class="credential-editor-header">
+												<h3 id={`broker-credentials-title-${broker.id}`}>Server credentials</h3>
+												<CloseButton
+													aria-label="Close server credentials editor"
+													disabled={actions.busy}
+													onclick={() => closeCredentials(broker.id)}
+												/>
+											</header>
+											<div class="credential-fields">
+												<label
+													>Username<Input
+														id={`broker-username-${broker.id}`}
+														name="username"
+														autocomplete="username"
+														value={broker.username || ''}
+														disabled={actions.busy}
+														required
+													/>
+												</label>
+												<div class="form-field">
+													<label for={`broker-password-${broker.id}`}>New password</label>
+													<SensitiveInput
+														id={`broker-password-${broker.id}`}
+														name="password"
+														type="password"
+														autocomplete="new-password"
+														disabled={actions.busy}
+														required
+													/>
+												</div>
+											</div>
+											<div class="actions editor-actions">
+												<button type="submit" disabled={actions.busy || !broker.enabled}
+													>{actions.busy ? 'Saving...' : 'Save credentials'}</button
+												>
+											</div>
+										</form>
+									{/if}
+								</div>
+							</div>
+						</details>
 					</div>
-					{#if broker.enabled && !broker.acl_confirmed}
-						<p class="broker-notice permission-notice">
-							<Info properties="notice-icon size-4" />
-							<span>{hasDevice ? 'Test permissions' : 'No devices'}</span>
-						</p>
-					{:else if broker.enabled && status === 'connected'}
-						<!-- <p class="broker-notice permission-notice broker-ready">
+					<footer class="broker-footer">
+						<div
+							class="actions broker-controls"
+							class:has-export={workspace.account.role === 'admin'}
+						>
+							<button
+								type="button"
+								disabled={brokerControlsBusy || !broker.enabled}
+								aria-label={testingBroker === broker.id && testingKind === 'test_connection'
+									? 'Testing connection'
+									: 'Test connection'}
+								title="Check the broker connection using saved server credentials. No Hub or Client needed."
+								onclick={() => testBroker(broker.id, 'test_connection')}
+							>
+								<span class="broker-action-label"
+									>{testingBroker === broker.id && testingKind === 'test_connection'
+										? 'Testing connection...'
+										: 'Test connection'}</span
+								>
+								<span class="broker-action-short" aria-hidden="true"
+									>{testingBroker === broker.id && testingKind === 'test_connection'
+										? 'Testing…'
+										: 'Connection'}</span
+								>
+							</button>
+							<button
+								type="button"
+								class="secondary"
+								disabled={brokerControlsBusy || !broker.enabled || !hasDevice}
+								aria-label={testingBroker === broker.id && testingKind === 'test_acl'
+									? 'Testing permissions'
+									: 'Test device permissions'}
+								title={hasDevice
+									? 'Test device topic delivery and access restrictions. Physical devices can be offline.'
+									: 'Register a Hub or Client and provision its broker credentials to test device permissions.'}
+								onclick={() => testBroker(broker.id, 'test_acl')}
+							>
+								<span class="broker-action-label"
+									>{testingBroker === broker.id && testingKind === 'test_acl'
+										? 'Testing permissions...'
+										: 'Test device permissions'}</span
+								>
+								<span class="broker-action-short" aria-hidden="true"
+									>{testingBroker === broker.id && testingKind === 'test_acl'
+										? 'Testing…'
+										: 'Permissions'}</span
+								>
+							</button>
+							{#if workspace.account.role === 'admin'}
+								<div class="broker-export">
+									<BrokerExport
+										brokerId={broker.id}
+										brokerName={broker.name}
+										devices={devicesForBroker(broker.id)}
+									/>
+								</div>
+							{/if}
+						</div>
+						{#if broker.enabled && !broker.acl_confirmed}
+							<p class="broker-notice permission-notice">
+								<Info properties="notice-icon size-4" />
+								<span>{hasDevice ? 'Test permissions' : 'No devices'}</span>
+							</p>
+						{:else if broker.enabled && status === 'connected'}
+							<!-- <p class="broker-notice permission-notice broker-ready">
 							<span class="notice-icon" aria-hidden="true"><Check properties="size-4" /></span>
 							<span>Broker ready</span>
 						</p> -->
-					{:else}
-						<p class="broker-notice permission-notice">
-							<Info properties="notice-icon size-4" />
-							<span>Broker not ready</span>
-						</p>
-					{/if}
-				</footer>
-			</section>{:else}
+						{:else}
+							<p class="broker-notice permission-notice">
+								<Info properties="notice-icon size-4" />
+								<span>Broker not ready</span>
+							</p>
+						{/if}
+					</footer>
+				</section>{:else}
 				<EmptyState
 					actionLabel="Add your first broker"
 					disabled={actions.busy}
@@ -383,9 +449,15 @@
 		line-height: 1.25;
 		overflow-wrap: anywhere;
 	}
-	.broker-icon[data-state='pending'] { --broker-dot: var(--warning); }
-	.broker-icon[data-state='connected'] { --broker-dot: var(--success); }
-	.broker-icon[data-state='disconnected'] { --broker-dot: var(--accent-soft); }
+	.broker-icon[data-state='pending'] {
+		--broker-dot: var(--warning);
+	}
+	.broker-icon[data-state='connected'] {
+		--broker-dot: var(--success);
+	}
+	.broker-icon[data-state='disconnected'] {
+		--broker-dot: var(--accent-soft);
+	}
 	.broker-icon::before,
 	.broker-icon::after {
 		content: '';
@@ -410,9 +482,18 @@
 		}
 	}
 	@keyframes broker-status-pulse {
-		0% { opacity: 0.9; transform: scale(1); }
-		25% { opacity: 0.65; }
-		55%, 100% { opacity: 0; transform: scale(1.8); }
+		0% {
+			opacity: 0.9;
+			transform: scale(1);
+		}
+		25% {
+			opacity: 0.65;
+		}
+		55%,
+		100% {
+			opacity: 0;
+			transform: scale(1.8);
+		}
 	}
 	.broker-notice {
 		display: inline-flex;

@@ -45,7 +45,9 @@
             (item) =>
                 !searchable ||
                 !query.trim() ||
-                (item.label + " " + (item.searchText ?? "")).toLowerCase().includes(query.trim().toLowerCase())
+                (item.label + " " + (item.searchText ?? ""))
+                    .toLowerCase()
+                    .includes(query.trim().toLowerCase())
         )
     );
     const activeOption = $derived(options[activeIndex]);
@@ -81,7 +83,10 @@
         if (!controlled) value = item.value;
         invalid = false;
         close();
-        onchange?.(item.value, items.find((entry) => entry.value === item.value));
+        onchange?.(
+            item.value,
+            items.find((entry) => entry.value === item.value)
+        );
         control.focus();
     }
 
@@ -89,7 +94,8 @@
         const start = activeIndex < 0 ? (direction === 1 ? -1 : 0) : activeIndex;
 
         for (let step = 1; step <= options.length; step++) {
-            const index = (((start + direction * step) % options.length) + options.length) % options.length;
+            const index =
+                (((start + direction * step) % options.length) + options.length) % options.length;
 
             if (!options[index].disabled) {
                 activeIndex = index;
@@ -156,7 +162,8 @@
             window.innerHeight - rect.bottom < 200 && rect.top > window.innerHeight - rect.bottom;
 
         panel.style.width = Math.min(rect.width, window.innerWidth - 16) + "px";
-        panel.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)) + "px";
+        panel.style.left =
+            Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)) + "px";
         panel.style.top = above ? "auto" : rect.bottom + 4 + "px";
         panel.style.bottom = above ? window.innerHeight - rect.top + 4 + "px" : "auto";
         panel.style.maxHeight =
@@ -409,7 +416,8 @@
         display: grid;
     }
 
-    .dropdown-control :is(:global(input), button.dropdown-trigger) {
+    .dropdown-control > :global(input),
+    .dropdown-control > button.dropdown-trigger {
         width: 100%;
         min-height: var(--field-height);
         padding: var(--field-padding-block) var(--field-padding-inline);
@@ -432,18 +440,21 @@
         overflow-wrap: anywhere;
     }
 
-    .dropdown-control :is(:global(input), button.dropdown-trigger):hover:not(:disabled) {
+    .dropdown-control > :global(input:is(:focus, :focus-visible)),
+    .dropdown-control > button.dropdown-trigger:is(:focus, :focus-visible) {
+        border-color: var(--control-border);
+        box-shadow: none;
+        outline: none;
+    }
+
+    .dropdown-control > :global(input:hover:not(:disabled)),
+    .dropdown-control > button.dropdown-trigger:hover:not(:disabled) {
         border-color: var(--control-border-hover);
         background: var(--control-hover);
     }
 
-    .dropdown-control :is(:global(input), button.dropdown-trigger):focus-visible {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 3px var(--accent-dim);
-        outline: none;
-    }
-
-    .dropdown-control :is(:global(input), button.dropdown-trigger)[aria-invalid="true"] {
+    .dropdown-control > :global(input[aria-invalid="true"]),
+    .dropdown-control > button.dropdown-trigger[aria-invalid="true"] {
         border-color: var(--accent);
     }
 
@@ -488,6 +499,10 @@
         text-align: left;
         white-space: normal;
         overflow-wrap: anywhere;
+    }
+
+    button.dropdown-option:focus-visible {
+        outline: none;
     }
 
     button.dropdown-option:is(.active, :hover):not(:disabled) {

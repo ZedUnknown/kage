@@ -8,22 +8,37 @@
 		disabled,
 		onaction
 	}: {
-		device: { id: string; name: string; pc_id: string };
+		device: { id: string; name: string; pc_id: string; credential_status?: string };
 		disabled: boolean;
 		onaction: (resource: string, body: object, toasterId?: string) => Promise<boolean | void>;
 	} = $props();
 
 	let open = $state(false);
-	let selected = $state<'rotate' | 'revoke' | 'delete' | null>(null);
+	let selected = $state<'deprovision' | 'rotate' | 'revoke' | 'delete' | null>(null);
 	let container: HTMLDivElement;
 	let trigger: HTMLButtonElement;
 	const id = $props.id();
-	const labels = { rotate: 'Rotate token', revoke: 'Revoke in KAGE', delete: 'Delete client' };
-	const messages = {
-		rotate: 'This replaces the token saved in KAGE and resets provisioning confirmation. Save the new token, update it on your external broker and in Client setup, then confirm provisioning again. Disconnect old broker sessions separately.',
-		revoke: 'This marks the client credentials as revoked in KAGE, blocking new enrollment and commands. Revoke the credentials on your external broker and disconnect existing sessions separately.',
-		delete: 'This permanently removes the client, its KAGE credentials and Chair Node mapping. The node stays paired. Queued commands are cancelled. Commands already sent may still execute. Remove the MQTT account on your external broker and disconnect its sessions separately.'
+	const labels = {
+		deprovision: 'Deprovision',
+		rotate: 'Rotate token',
+		revoke: 'Revoke in KAGE',
+		delete: 'Delete client'
 	};
+	const messages = {
+		deprovision:
+			'This marks the client as unprovisioned in KAGE, blocking enrollment and commands without rotating or revoking its token. Confirm external provisioning again when you are ready to reconnect it.',
+		rotate:
+			'This replaces the token saved in KAGE and resets provisioning confirmation. Save the new token, update it on your external broker and in Client setup, then confirm provisioning again. Disconnect old broker sessions separately.',
+		revoke:
+			'This marks the client credentials as revoked in KAGE, blocking new enrollment and commands. Revoke the credentials on your external broker and disconnect existing sessions separately.',
+		delete:
+			'This permanently removes the client, its KAGE credentials and Chair Node mapping. The node stays paired. Queued commands are cancelled. Commands already sent may still execute. Remove the MQTT account on your external broker and disconnect its sessions separately.'
+	};
+	let operations = $derived(
+		device.credential_status === 'admin_confirmed'
+			? (['deprovision', 'rotate', 'revoke', 'delete'] as const)
+			: (['rotate', 'revoke', 'delete'] as const)
+	);
 
 	async function toggle() {
 		open = !open;
@@ -73,11 +88,10 @@
 				if (event.relatedTarget && !container.contains(event.relatedTarget as Node)) open = false;
 			}}
 		>
-			{#each ['rotate', 'revoke', 'delete'] as operation (operation)}
-				{@const kind = operation as keyof typeof labels}
+			{#each operations as kind (kind)}
 				<button
 					type="button"
-					class:danger={kind !== 'rotate'}
+					class:danger={kind === 'revoke' || kind === 'delete'}
 					{disabled}
 					onclick={() => {
 						selected = kind;

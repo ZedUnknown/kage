@@ -16,15 +16,30 @@
 	import StatusDot from '#lib/client/components/common/StatusDot.svelte';
 	import EmptyState from '#lib/client/components/common/EmptyState.svelte';
 
+	type ClientFilter = ConnectionFilter | 'not_provisioned';
 	const workspace = getWorkspace();
 	let overview = $derived(workspace.overview);
-	let status = $state<ConnectionFilter>('all');
+	let status = $state<ClientFilter>('all');
+	let unprovisionedCount = $derived(
+		overview.clients.filter((device) => device.credential_status !== 'admin_confirmed').length
+	);
 	let filteredClients = $derived(
-		overview.clients.filter((device) => status === 'all' || connectionStatus(device.connection_state) === status)
+		overview.clients.filter((device) => {
+			if (status === 'all') return true;
+			if (status === 'not_provisioned') return device.credential_status !== 'admin_confirmed';
+			return connectionStatus(device.connection_state) === status;
+		})
 	);
 	let search = $state('');
 	let query = $derived(search.trim());
-	let results = $derived(orderSearchResults(filteredClients, query, (device) => [device.name, device.pc_id, device.hub_code, device.username]));
+	let results = $derived(
+		orderSearchResults(filteredClients, query, (device) => [
+			device.name,
+			device.pc_id,
+			device.hub_code,
+			device.username
+		])
+	);
 	const actions = createPageActions(workspace);
 	const { action } = actions;
 	let testingClient = $state<string | null>(null);
@@ -63,110 +78,120 @@
 		<ConnectionFilters
 			items={overview.clients}
 			label="Filter clients by status"
+			extra={[
+				{
+					value: 'not_provisioned',
+					label: 'Not provisioned',
+					count: unprovisionedCount,
+					color: 'var(--warning)'
+				}
+			]}
 			bind:value={status}
 		/>
 		<div class="card-grid client-grid">
-		{#each results.items as device (device.id)}
-			{@const confirmed = device.credential_status === 'admin_confirmed'}
-			<section
-				class="panel client-card"
-				class:matched={results.matches.has(device)}
-				class:dimmed={!!query && !results.matches.has(device)}
-				aria-label={`${device.name}${results.matches.has(device) ? ', search match' : ''}`}
-				animate:flip={{ duration: prefersReducedMotion.current ? 0 : 320, easing: cubicOut }}
-			>
-				<header class="client-header">
-					<div class="client-heading">
-						<span class="client-icon" aria-hidden="true"><Devices properties="size-6" /></span>
-						<div class="client-title">
-							<h2><SearchHighlight text={device.name} {query} /></h2>
-							<div class="client-identity">
-								<span
-									class="client-status"
-									data-state={device.connection_state}
-									role="status"
-									aria-label={`Client status: ${label(device.connection_state)}`}
-								>
-									<StatusDot />{label(device.connection_state)}
-								</span>
-							</div>
+			{#each results.items as device (device.id)}
+				{@const confirmed = device.credential_status === 'admin_confirmed'}
+				<section
+					class="panel client-card"
+					class:matched={results.matches.has(device)}
+					class:dimmed={!!query && !results.matches.has(device)}
+					aria-label={`${device.name}${results.matches.has(device) ? ', search match' : ''}`}
+					animate:flip={{ duration: prefersReducedMotion.current ? 0 : 320, easing: cubicOut }}
+				>
+					<header class="client-header">
+						<div class="client-heading">
+							<span class="client-icon" aria-hidden="true"><Devices properties="size-6" /></span>
+							<h2 class="client-name" title={device.name}>
+								<SearchHighlight text={device.name} {query} />
+							</h2>
 						</div>
-					</div>
-					<ClientActions {device} disabled={actions.busy} onaction={action} />
-				</header>
-				<details class="client-details">
-					<InformationSummary label="Client Information" />
-					<div class="client-information">
-						<dl>
-							<div>
-								<dt>Client ID</dt>
-								<dd><code><SearchHighlight text={device.pc_id} {query} /></code></dd>
-							</div>
-							<div>
-								<dt>Hub</dt>
-								<dd><code><SearchHighlight text={device.hub_code} {query} /></code></dd>
-							</div>
-							<div>
-								<dt>Security state</dt>
-								<dd>{label(device.security_state)}</dd>
-							</div>
-							<div>
-								<dt>Last activity</dt>
-								<dd>{date(device.last_seen)}</dd>
-							</div>
-							<div>
-								<dt>Credentials</dt>
-								<dd>{confirmed ? 'Provisioned' : label(device.credential_status)}</dd>
-							</div>
-							<div>
-								<dt>MQTT username</dt>
-								<dd><code><SearchHighlight text={device.username} {query} /></code></dd>
-							</div>
-							<div>
-								<dt>Broker authorization</dt>
-								<dd>{confirmed ? 'Administrator confirmed' : 'Not confirmed'}</dd>
-							</div>
-						</dl>
-					</div>
-				</details>
-				<footer class="client-footer">
-					<button
-						type="button"
-						disabled={actions.busy || !confirmed}
-						title={confirmed
-							? 'Send a test message and wait for a reply from the running KAGE Client.'
-							: 'Confirm external provisioning before testing the client connection.'}
-						onclick={() => testConnection(device.id)}
-					>
-						{testingClient === device.id
-							? 'Testing connection...'
-							: 'Test client connection'}
-					</button>
-					{#if !confirmed}
+						<span
+							class="client-status"
+							data-state={device.connection_state}
+							role="status"
+							aria-label={`Client status: ${label(device.connection_state)}`}
+						>
+							<StatusDot />
+							<span class="client-status-label">{label(device.connection_state)}</span>
+						</span>
+					</header>
+					<details class="client-details">
+						<InformationSummary label="Client Information" />
+						<div class="client-information">
+							<dl>
+								<div>
+									<dt>Client ID</dt>
+									<dd><code><SearchHighlight text={device.pc_id} {query} /></code></dd>
+								</div>
+								<div>
+									<dt>Hub</dt>
+									<dd><code><SearchHighlight text={device.hub_code} {query} /></code></dd>
+								</div>
+								<div>
+									<dt>Security state</dt>
+									<dd>{label(device.security_state)}</dd>
+								</div>
+								<div>
+									<dt>Last activity</dt>
+									<dd>{date(device.last_seen)}</dd>
+								</div>
+								<div>
+									<dt>Credentials</dt>
+									<dd>{confirmed ? 'Provisioned' : label(device.credential_status)}</dd>
+								</div>
+								<div>
+									<dt>MQTT username</dt>
+									<dd><code><SearchHighlight text={device.username} {query} /></code></dd>
+								</div>
+								<div>
+									<dt>Broker authorization</dt>
+									<dd>{confirmed ? 'Administrator confirmed' : 'Not confirmed'}</dd>
+								</div>
+							</dl>
+						</div>
+					</details>
+					<footer class="client-footer">
 						<button
 							type="button"
-							class="secondary"
-							disabled={actions.busy}
-							onclick={() => action('clients', { action: 'confirm', id: device.id })}
+							class:secondary={!confirmed}
+							disabled={actions.busy || !confirmed}
+							title={confirmed
+								? 'Send a test message and wait for a reply from the running KAGE Client.'
+								: 'Confirm external provisioning before testing the client connection.'}
+							onclick={() => testConnection(device.id)}
 						>
-							Confirm external provisioning
+							{testingClient === device.id ? 'Testing connection...' : 'Test client connection'}
 						</button>
+						<ClientActions {device} disabled={actions.busy} onaction={action} />
+						{#if !confirmed}
+							<button
+								type="button"
+								class="confirm-provisioning"
+								disabled={actions.busy}
+								onclick={() => action('clients', { action: 'confirm', id: device.id })}
+							>
+								Confirm external provisioning
+							</button>
+						{/if}
+					</footer>
+				</section>
+			{:else}
+				<EmptyState
+					actionLabel={overview.clients.length ? undefined : 'Register your first client'}
+					disabled={actions.busy}
+					onAction={overview.clients.length ? undefined : openRegistration}
+				>
+					{#if overview.clients.length}
+						<p>
+							{status === 'not_provisioned'
+								? 'No unprovisioned clients.'
+								: `No clients are ${status}.`}
+						</p>
+					{:else}
+						<p>No clients registered. Register a client to connect your workstation.</p>
 					{/if}
-				</footer>
-			</section>
-		{:else}
-			<EmptyState
-				actionLabel={overview.clients.length ? undefined : 'Register your first client'}
-				disabled={actions.busy}
-				onAction={overview.clients.length ? undefined : openRegistration}
-			>
-				{#if overview.clients.length}
-					<p>No clients are {status}.</p>
-				{:else}
-					<p>No clients registered. Register a client to connect your workstation.</p>
-				{/if}
-			</EmptyState>
-		{/each}
+				</EmptyState>
+			{/each}
 		</div>
 	{/snippet}
 </WorkspacePage>
@@ -202,7 +227,7 @@
 		}
 	}
 	.client-card {
-		padding: 22px;
+		padding: 20px;
 		transition:
 			opacity 180ms ease,
 			border-color 180ms ease,
@@ -223,10 +248,10 @@
 	}
 	.client-header {
 		display: flex;
-		align-items: flex-start;
+		align-items: center;
 		justify-content: space-between;
-		gap: 20px;
-		margin-bottom: 20px;
+		gap: 12px;
+		margin-bottom: 16px;
 	}
 	.client-heading {
 		display: flex;
@@ -246,46 +271,41 @@
 		background: var(--surface-raised);
 		color: var(--text-secondary);
 	}
-	.client-title {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 8px 14px;
-		min-width: 0;
-	}
-	.client-title h2 {
+	.client-name {
 		margin: 0;
+		min-width: 0;
 		overflow-wrap: anywhere;
 	}
-	.client-identity {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 10px;
-	}
 	.client-status {
+		--status-dot-size: 8px;
+		--status-dot-shadow: 0 1px 1px #00000026, 0 0 0 2px #ffffff12;
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
-		padding: 4px 9px;
-		border: 1px solid var(--warning-border);
+		flex-shrink: 0;
+		gap: 7px;
+		max-width: 45%;
+		padding: 5px 9px;
+		border: 1px solid var(--line-strong);
 		border-radius: 999px;
-		background: var(--warning-surface);
-		color: var(--warning);
+		background: #202029cc;
+		color: var(--text);
+		box-shadow: inset 0 1px 4px #ffffff08;
 		font-size: 11px;
-		font-weight: 600;
+		font-weight: 500;
 		line-height: 1.4;
 		white-space: nowrap;
 	}
+	.client-status-label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	.client-status[data-state='online'] {
-		border-color: var(--success-border);
-		background: var(--success-surface);
-		color: var(--success);
+		--status-dot-color: var(--success);
 	}
 	.client-status[data-state='offline'] {
-		border-color: var(--accent-border);
-		background: var(--accent-dim);
-		color: var(--accent-soft);
+		--status-dot-color: var(--accent-soft);
 	}
 	.client-details {
 		margin: 0;
@@ -320,19 +340,39 @@
 		overflow-wrap: anywhere;
 	}
 	.client-footer {
-		display: flex;
-		align-items: stretch;
-		flex-wrap: nowrap;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
 		gap: 8px;
-		margin-top: 20px;
+		margin-top: 16px;
 	}
 	.client-footer > button {
-		flex: 1 1 0;
+		width: 100%;
 		min-width: 0;
-		padding-inline: 8px;
-		font-size: 11px;
+		min-height: 38px;
+		padding: 8px 12px;
+		font-size: 12px;
 		line-height: 1.25;
 		text-align: center;
+		white-space: nowrap;
+	}
+	.client-footer > button.confirm-provisioning {
+		grid-column: 1 / -1;
+	}
+	.client-footer :global(.client-actions > .icon-button) {
+		width: 38px;
+		min-width: 38px;
+		height: 38px;
+		min-height: 38px;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: var(--surface-raised);
+		color: var(--text-secondary);
+	}
+	.client-footer :global(.client-actions > .icon-button:hover:not(:disabled)) {
+		background: #292934;
+		border-color: var(--line-strong);
+		color: var(--text);
 	}
 	@media (max-width: 600px) {
 		.client-card {
@@ -341,13 +381,6 @@
 		dl > div {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 4px;
-		}
-		.client-footer {
-			flex-wrap: wrap;
-		}
-		.client-footer > button {
-			flex-basis: 100%;
-			width: 100%;
 		}
 	}
 </style>

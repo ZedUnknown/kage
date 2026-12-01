@@ -404,12 +404,14 @@ export async function manage(user: Account, resource: string, input: Record<stri
 				const id = randomUUID();
 				let brokerId: string;
 				const code = segment(isHub ? input.hub_id : input.pc_id);
-			if (!isHub && input.pc_id !== code) {
-				throw new InputError('Client ID must contain only letters, digits, underscores or hyphens');
-			}
-			if (!isHub && input.username && input.username !== code) {
-				throw new InputError('The MQTT username must match the Client ID.');
-			}
+				if (!isHub && input.pc_id !== code) {
+					throw new InputError(
+						'Client ID must contain only letters, digits, underscores or hyphens'
+					);
+				}
+				if (!isHub && input.username && input.username !== code) {
+					throw new InputError('The MQTT username must match the Client ID.');
+				}
 
 				if (isHub) {
 					brokerId = uuid(input.broker_id);
@@ -457,7 +459,7 @@ export async function manage(user: Account, resource: string, input: Record<stri
 				}
 				const secret = suppliedToken ? secretValue(suppliedToken, 'device token', 256) : token();
 				const usesExistingToken = Boolean(suppliedToken);
-			const username = code;
+				const username = code;
 				const broker = (
 					await db.query(
 						'SELECT username FROM kage_mqtt_brokers WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE',
@@ -468,12 +470,19 @@ export async function manage(user: Account, resource: string, input: Record<stri
 				if (username === broker.username) {
 					throw new InputError('Server and device MQTT identities must be separate');
 				}
-			if ((await db.query(
-				'SELECT 1 FROM kage_device_credentials WHERE tenant_id=$1 AND broker_id=$2 AND username=$3',
-				[tenant, brokerId, username]
-			)).rowCount) {
-				throw new InputError('This MQTT username is already registered on the broker. Choose a different device ID.', 409);
-			}
+				if (
+					(
+						await db.query(
+							'SELECT 1 FROM kage_device_credentials WHERE tenant_id=$1 AND broker_id=$2 AND username=$3',
+							[tenant, brokerId, username]
+						)
+					).rowCount
+				) {
+					throw new InputError(
+						'This MQTT username is already registered on the broker. Choose a different device ID.',
+						409
+					);
+				}
 
 				const credentialId = randomUUID();
 				await db.query(
@@ -520,6 +529,21 @@ export async function manage(user: Account, resource: string, input: Record<stri
 					"UPDATE kage_device_credentials SET token_encrypted=$3,status='generated',connection_verified_at=NULL,rotated_at=now() WHERE tenant_id=$1 AND id=$2",
 					[tenant, credential.id, encrypt(secret, `${tenant}:${credential.id}`)]
 				);
+			} else if (input.action === 'deprovision') {
+				if (credential.status === 'revoked') {
+					throw new InputError(
+						'Revoked credentials cannot be deprovisioned. Rotate the token or confirm provisioning instead.',
+						409
+					);
+				}
+				await db.query(
+					"UPDATE kage_device_credentials SET status='generated',connection_verified_at=NULL WHERE tenant_id=$1 AND id=$2",
+					[tenant, credential.id]
+				);
+				await db.query(
+					`UPDATE ${isHub ? 'kage_hubs' : 'kage_clients'} SET connection_state='unknown' WHERE tenant_id=$1 AND id=$2`,
+					[tenant, id]
+				);
 			} else if (input.action === 'revoke' || input.action === 'confirm') {
 				await db.query(
 					'UPDATE kage_device_credentials SET status=$3,connection_verified_at=NULL WHERE tenant_id=$1 AND id=$2',
@@ -530,8 +554,12 @@ export async function manage(user: Account, resource: string, input: Record<stri
 			}
 
 			if (input.action === 'rotate' || input.action === 'revoke') {
-				await db.query('DELETE FROM kage_device_setup_downloads WHERE credential_id=$1', [credential.id]);
-				await db.query('DELETE FROM kage_provisioning_portal_files WHERE credential_id=$1', [credential.id]);
+				await db.query('DELETE FROM kage_device_setup_downloads WHERE credential_id=$1', [
+					credential.id
+				]);
+				await db.query('DELETE FROM kage_provisioning_portal_files WHERE credential_id=$1', [
+					credential.id
+				]);
 			}
 			await db.query('UPDATE kage_mqtt_brokers SET updated_at=now() WHERE tenant_id=$1 AND id=$2', [
 				tenant,
@@ -543,7 +571,9 @@ export async function manage(user: Account, resource: string, input: Record<stri
 				username: credential.username,
 				token: secret,
 				message:
-					'Update the credentials on the external broker separately. When revoking credentials, also disconnect existing device sessions.'
+					input.action === 'deprovision'
+						? `${isHub ? 'Hub' : 'Client'} deprovisioned in KAGE. Confirm provisioning again when you are ready to reconnect it.`
+						: 'Update the credentials on the external broker separately. When revoking credentials, also disconnect existing device sessions.'
 			};
 		}
 
@@ -596,16 +626,16 @@ export async function manage(user: Account, resource: string, input: Record<stri
 		}
 
 		if (resource === 'pairing') {
-		if (input.action === 'restore') {
-			const nodeId = await restorePairedNode(
-				db,
-				tenant,
-				uuid(input.hub_id),
-				macAddress(input.mac_address)
-			);
-			if (nodeId) await audit(db, user, 'pairing.restore', nodeId);
-			return { ok: true, message: 'Saved Node pairing restored.' };
-		}
+			if (input.action === 'restore') {
+				const nodeId = await restorePairedNode(
+					db,
+					tenant,
+					uuid(input.hub_id),
+					macAddress(input.mac_address)
+				);
+				if (nodeId) await audit(db, user, 'pairing.restore', nodeId);
+				return { ok: true, message: 'Saved Node pairing restored.' };
+			}
 
 			const id = uuid(input.id);
 			const row = (
@@ -668,7 +698,7 @@ export async function manage(user: Account, resource: string, input: Record<stri
 				return {
 					ok: true,
 					message:
-					'Node force-unpaired in KAGE. If the Hub still reports the saved pairing, you can restore it from Pairing.'
+						'Node force-unpaired in KAGE. If the Hub still reports the saved pairing, you can restore it from Pairing.'
 				};
 			}
 

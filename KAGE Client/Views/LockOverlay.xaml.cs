@@ -1,4 +1,4 @@
-﻿using Wpf.Ui.Controls;
+using Wpf.Ui.Controls;
 
 using KAGE_Client.Services;
 using System.ComponentModel;
@@ -201,7 +201,7 @@ public partial class LockOverlay : FluentWindow, INotifyPropertyChanged, ILockOv
             throw new Win32Exception(Marshal.GetLastWin32Error());
         // Keep a horizontal band even on small displays or high scaling settings.
         DpiScale dpi = VisualTreeHelper.GetDpi(this);
-        double scale = Math.Min(1, Math.Min(bounds.Width / dpi.DpiScaleX / 1100, bounds.Height / dpi.DpiScaleY / 700));
+        double scale = Math.Min(1, Math.Min(bounds.Width / dpi.DpiScaleX / 1160, bounds.Height / dpi.DpiScaleY / 740));
         WarningBand.LayoutTransform = new ScaleTransform(scale, scale);
     }
 

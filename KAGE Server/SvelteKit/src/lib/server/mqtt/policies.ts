@@ -27,7 +27,11 @@ type Command = {
 	message: string;
 };
 
-type Runtime = { presence?: string | null; activity?: string | null };
+type Runtime = {
+	presence?: string | null;
+	activity?: string | null;
+	restart_after_unlock?: boolean;
+};
 
 type Presence = Parameters<typeof clientState>[0] & { occupancy_since?: Date | null };
 
@@ -240,6 +244,9 @@ export async function reconcileClient(tenant: string, id: string) {
 
 		const { client, policy, active, status } = loaded;
 		const runtime: Runtime = { ...client.policy_runtime };
+		// Both lock and unlock heartbeats can arrive between policy evaluations.
+		const restartAfterUnlock = runtime.restart_after_unlock === true;
+		delete runtime.restart_after_unlock;
 		const presence = policy.enabled ? presenceEpisode(client) : null;
 		const activity = activityEpisode(client, policy);
 
@@ -248,13 +255,29 @@ export async function reconcileClient(tenant: string, id: string) {
 		if (!policy.inactivity_monitoring_enabled) runtime.activity = null;
 		// Cancel only policy operations. A forced administrator action always wins.
 		if (active?.reason && !active.command.startsWith('cancel_') && status !== 'executing') {
+			const invalidSession =
+				restartAfterUnlock ||
+				client.connection_state !== 'online' ||
+				client.security_state !== 'unlocked';
 			const invalidPresence =
 				active.reason === 'presence' && (!presence || active.episode !== presence);
 			const invalidActivity = active.reason === 'activity' && !policy.inactivity_monitoring_enabled;
 
-			if (invalidPresence || invalidActivity || active.command !== policy.action) {
-				await cancel(db, client, active, 'Policy condition cleared or settings changed.');
-				if (active.command !== policy.action) {
+			if (
+				invalidSession ||
+				invalidPresence ||
+				invalidActivity ||
+				active.command !== policy.action
+			) {
+				await cancel(
+					db,
+					client,
+					active,
+					invalidSession
+						? 'Workstation session changed or went offline.'
+						: 'Policy condition cleared or settings changed.'
+				);
+				if (invalidSession || active.command !== policy.action) {
 					runtime[active.reason === 'presence' ? 'presence' : 'activity'] = null;
 				}
 			} else if (
@@ -354,6 +377,7 @@ export async function changePolicyCommand(
 
 		if (
 			!active ||
+			client.policy_runtime?.restart_after_unlock === true ||
 			data.command_id !== active.command_id ||
 			data.version !== active.version ||
 			Date.parse(String(data.deadline_utc)) !== Date.parse(active.deadline_utc) ||

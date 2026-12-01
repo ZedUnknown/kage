@@ -26,7 +26,7 @@ internal sealed class LockOverlayController : IDisposable {
         SystemEvents.DisplaySettingsChanged += DisplaySettingsChanged;
         try {
             SynchronizeDisplays();
-            StartKeyboardGuard();
+            StartKeyboardGuard(CommandManager.lockKeyboard);
         }
         catch {
             Dispose();
@@ -53,8 +53,8 @@ internal sealed class LockOverlayController : IDisposable {
         }));
     }
 
-    private async void StartKeyboardGuard() {
-        if (_keyboardGuard != null) return;
+    private async void StartKeyboardGuard(bool enabled) {
+        if (!enabled || _keyboardGuard != null) return;
         OverlayKeyboardGuard guard = new();
         _keyboardGuard = guard;
         try { await guard.StartAsync(); }

@@ -14,7 +14,7 @@ import {
 	uuid
 } from './validation.ts';
 import { hostname, resolveBroker } from './network.ts';
-import { activeStatuses, capabilities } from './mqtt/lifecycle.ts';
+import { activeStatuses, cancelledPolicyEpisode, capabilities } from './mqtt/lifecycle.ts';
 import { probeBroker, probeConnection, probeClientConnection } from './mqtt/probe.ts';
 import { probeConnectionError } from './mqtt/probe-errors.ts';
 import { deleteResource, forceUnpairNode } from './deletion.ts';
@@ -850,11 +850,20 @@ export async function manage(user: Account, resource: string, input: Record<stri
 				]
 			);
 			await audit(db, user, 'command.create', result.rows[0].id);
-			await db.query('UPDATE kage_clients SET command_version=$3 WHERE tenant_id=$1 AND id=$2', [
-				tenant,
-				clientId,
-				version
-			]);
+			const isAutoCancel = kind === 'cancel_auto_lock' || kind === 'cancel_auto_logout';
+			const { reason: cancelReason, episode: cancelEpisode } = isAutoCancel
+				? cancelledPolicyEpisode(target.payload)
+				: { reason: null, episode: null };
+			await db.query(
+				`UPDATE kage_clients SET command_version=$3,
+				last_input_at=CASE WHEN $4 THEN now() ELSE last_input_at END,
+				activity_seen_at=CASE WHEN $4 THEN now() ELSE activity_seen_at END,
+				policy_runtime=CASE WHEN $5::text IS NOT NULL AND $6::text IS NOT NULL
+					THEN jsonb_set(COALESCE(policy_runtime,'{}'::jsonb), ARRAY[$5::text], to_jsonb($6::text), true)
+					ELSE policy_runtime END
+				WHERE tenant_id=$1 AND id=$2`,
+				[tenant, clientId, version, isAutoCancel, cancelReason, cancelEpisode]
+			);
 			await db.query(
 				'UPDATE kage_device_states SET dirty=true,updated_at=now() WHERE tenant_id=$1 AND client_id=$2',
 				[tenant, clientId]

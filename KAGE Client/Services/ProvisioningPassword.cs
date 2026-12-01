@@ -6,7 +6,9 @@ namespace KAGE_Client.Services;
 
 internal static class ProvisioningPassword {
     public static bool IsValid(string? value) =>
-        value is not null && Regex.IsMatch(value, @"\A[0-9a-fA-F]{5}(-[0-9a-fA-F]{5}){3}\z");
+        value is not null &&
+        (Regex.IsMatch(value, @"\A[a-zA-Z]+@\d{4}\z") ||
+         Regex.IsMatch(value, @"\A[0-9a-fA-F]{5}(-[0-9a-fA-F]{5}){3}\z"));
 
     public static bool IsValidHash(string? value) =>
         value is not null && Regex.IsMatch(value, @"\A[0-9a-fA-F]{64}\z");

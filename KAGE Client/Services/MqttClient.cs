@@ -14,6 +14,7 @@ public sealed class MqttClient : IDisposable {
     private readonly SemaphoreSlim _reportLock = new(1, 1);
     public CommandJournal Journal { get; }
     public bool IsConnected => _session.IsConnected;
+    public void MarkLockRequested() => _security.MarkLockRequested();
 
     public MqttClient(ClientConfig config, CommandJournal? journal = null) {
         if (!MqttAddress.IsTopicId(config.HubId) || !MqttAddress.IsTopicId(config.PcId))

@@ -26,13 +26,10 @@ public partial class CommandManager {
         _dispatcher.VerifyAccess();
         if (!safetyButton || _disposed) return;
 
-        // Stop the countdown and notify MainWindow to close the overlay.
-        if (_ongoingCommand != null) Report(_ongoingCommand, "cancelled", "Development safety button pressed.");
+        ClientCommandData? ongoing = _ongoingCommand;
+        // Stop the countdown and close the overlay immediately on the first click.
         ClearCountdownState();
-        CancelOngoingCommand(new ClientCommandData {
-            Command = _lastCommand?.Command ?? "cancel_auto_lock",
-            Priority = 0
-        });
+        if (ongoing != null) Report(ongoing, "cancelled", "Development safety button pressed.");
     }
 
     public CommandManager(
@@ -106,7 +103,11 @@ public partial class CommandManager {
                 Trace.WriteLine($"Received command: {commandName} - Cancelling any ongoing command.");
                 if (_ongoingCommand == null) {
                     Report(command, "executed", "No active command to cancel.");
-                } else if (command.TargetCommandId != _ongoingCommand.CommandId || command.TargetDeadlineUtc != _ongoingCommand.DeadlineUtc) {
+                } else if (
+                    (command.TargetCommandId != _ongoingCommand.CommandId || command.TargetDeadlineUtc != _ongoingCommand.DeadlineUtc) &&
+                    !(command.Priority > _ongoingCommand.Priority &&
+                      commandName == $"cancel_{_ongoingCommand.Command.Trim().ToLowerInvariant()}")
+                ) {
                     Report(command, "rejected", "Cancellation does not match the active operation.");
                 } else {
                     ClientCommandData target = _ongoingCommand;
@@ -393,13 +394,18 @@ public partial class CommandManager {
     }
 
     // [Command Actions]
-    private void AutoLock() { LockSession(); }
+    private void ExecuteLock() {
+        LockSession();
+        _mqttClient?.MarkLockRequested();
+    }
+
+    private void AutoLock() { ExecuteLock(); }
     private void CancelAutoLock() {}
 
     private void AutoLogout() { LogoutSession(); }
     private void CancelAutoLogout() {}
 
-    private void ForceLock() { LockSession(); }
+    private void ForceLock() { ExecuteLock(); }
     private void CancelForceLock() {}
 
     private void ForceLogout() { LogoutSession(); }

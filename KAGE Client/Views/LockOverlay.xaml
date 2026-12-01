@@ -393,8 +393,8 @@
                     </Grid>
 
                     <!-- Status strip and the separate development escape hatch -->
-                    <Border Grid.Row="2" BorderBrush="#323037" BorderThickness="0,1,0,0" Padding="0,12,0,14">
-                        <Grid MinHeight="32">
+                    <Border Grid.Row="2" BorderBrush="#323037" BorderThickness="0,1,0,0" Padding="0,14,0,18">
+                        <Grid MinHeight="42">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -424,11 +424,38 @@
                                            Foreground="{StaticResource WaitingBrush}" FontSize="14" TextWrapping="Wrap" Margin="28,4,0,0"
                                            AutomationProperties.LiveSetting="Assertive"/>
                             </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Visibility="{Binding SafetyButtonVisibility}">
-                                <TextBlock Text="DEV /" Style="{StaticResource TechnicalLabel}" FontSize="9" Foreground="#9B896C" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <ui:Button Content="SAFETY STOP" Style="{StaticResource OverlayActionButton}" Background="#191619"
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                        Margin="0,2,0,2" Visibility="{Binding SafetyButtonVisibility}">
+                                <TextBlock Text="DEV /" Style="{StaticResource TechnicalLabel}" FontSize="10" Foreground="#9B896C" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <ui:Button Content="SAFETY STOP" Background="#191619"
                                            BorderBrush="#796347" Foreground="{StaticResource WaitingBrush}" Click="SafetyButton_Click"
-                                           MinHeight="30" Padding="12,7" FontSize="10" AutomationProperties.Name="Safety stop countdown"/>
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           MinWidth="132" MinHeight="38" Padding="18,9" FontSize="12" FontWeight="Bold"
+                                           FontFamily="{StaticResource RajdhaniFont}" Cursor="Hand"
+                                           AutomationProperties.Name="Safety stop countdown">
+                                    <ui:Button.Template>
+                                        <ControlTemplate TargetType="ui:Button">
+                                            <Grid Background="Transparent">
+                                                <Canvas IsHitTestVisible="False">
+                                                    <controls:ChamferedButtonShape x:Name="Outline" CornerCut="6"
+                                                        Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                                        Height="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}}"
+                                                        Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1"/>
+                                                </Canvas>
+                                                <ContentPresenter x:Name="Label" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                  RecognizesAccessKey="True"/>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Outline" Property="UIElement.Opacity" Value="0.85"/></Trigger>
+                                                <Trigger Property="IsPressed" Value="True"><Setter TargetName="Outline" Property="UIElement.Opacity" Value="0.65"/></Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="Outline" Property="Shape.Stroke" Value="#FFFFFF"/>
+                                                    <Setter TargetName="Outline" Property="Shape.StrokeThickness" Value="2"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ui:Button.Template>
+                                </ui:Button>
                             </StackPanel>
                         </Grid>
                     </Border>

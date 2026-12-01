@@ -7,6 +7,18 @@ namespace KAGE_Client.Controls;
 /// <summary>A button silhouette with equal, fixed-size 45-degree corner cuts.</summary>
 public sealed class ChamferedButtonShape : Shape
 {
+    public static readonly DependencyProperty CornerCutProperty = DependencyProperty.Register(
+        nameof(CornerCut),
+        typeof(double),
+        typeof(ChamferedButtonShape),
+        new FrameworkPropertyMetadata(10d, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public double CornerCut
+    {
+        get => (double)GetValue(CornerCutProperty);
+        set => SetValue(CornerCutProperty, value);
+    }
+
     protected override Geometry DefiningGeometry
     {
         get
@@ -18,7 +30,7 @@ public sealed class ChamferedButtonShape : Shape
             if (width == 0 || height == 0)
                 return Geometry.Empty;
 
-            double cut = Math.Min(10, Math.Min(width, height) / 2);
+            double cut = Math.Min(Math.Max(0, CornerCut), Math.Min(width, height) / 2);
             double right = inset + width;
             double bottom = inset + height;
             var geometry = new StreamGeometry();

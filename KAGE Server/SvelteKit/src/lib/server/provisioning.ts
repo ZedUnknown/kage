@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import type pg from 'pg';
 import type { Account } from './auth.ts';
 import { pool, transaction } from './db/postgres.ts';
@@ -8,7 +8,7 @@ import { InputError, object, text, uuid } from './validation.ts';
 import { all } from '@wordlist/english-eff/all';
 import { RandomWords } from '@wordlist/random';
 
-const randomWG = new RandomWords(all);
+const randomWG = new RandomWords(all.filter((word) => /^[a-z]+$/.test(word)));
 
 const devices = `SELECT d.id,d.tenant_id,d.broker_id,d.username,d.token_encrypted,d.status,d.rotated_at,
 	d.provisioning_password_encrypted,COALESCE(h.hub_id,ch.hub_id) AS hub_code,c.pc_id,
@@ -235,7 +235,9 @@ async function provisioningPassword(db: pg.PoolClient, device: Device) {
 	const context = `provisioning:${device.tenant_id}:${device.id}`;
 	if (device.provisioning_password_encrypted)
 		return decrypt(device.provisioning_password_encrypted, context);
-	const password = randomBytes(10).toString('hex').match(/.{5}/g)!.join('-');
+	const [word] = await randomWG.generate(1);
+	const digits = String(randomInt(0, 10000)).padStart(4, '0');
+	const password = `${word}@${digits}`;
 	await db.query(
 		'UPDATE kage_device_credentials SET provisioning_password_encrypted=$2 WHERE id=$1',
 		[device.id, encrypt(password, context)]

@@ -62,9 +62,15 @@ export async function stateForClient(tenant: string, id: string) {
 		capabilities,
 		command_version: Number(rows[0].command_version),
 		server_time_utc: new Date().toISOString(),
-		...(rows[0].provisioning_password_encrypted ? {
-			provisioning_password_hash: provisioningPasswordHash(tenant, rows[0].credential_id, rows[0].provisioning_password_encrypted)
-		} : {}),
+		...(rows[0].provisioning_password_encrypted
+			? {
+					provisioning_password_hash: provisioningPasswordHash(
+						tenant,
+						rows[0].credential_id,
+						rows[0].provisioning_password_encrypted
+					)
+				}
+			: {}),
 		policies:
 			rows[0].policy_enabled == null
 				? null
@@ -295,15 +301,15 @@ export async function ingest(
 			if (!approved.rowCount) return;
 
 			if (kind === 'pair') {
-			if (!(await savePairedNode(db, tenant, hub.id, mac))) {
-				throw new Error('Node belongs to another Hub');
-			}
+				if (!(await savePairedNode(db, tenant, hub.id, mac))) {
+					throw new Error('Node belongs to another Hub');
+				}
 			} else {
-			await db.query(
-				`UPDATE kage_hubs SET paired_node_macs=array_remove(paired_node_macs,$3)
+				await db.query(
+					`UPDATE kage_hubs SET paired_node_macs=array_remove(paired_node_macs,$3)
 				WHERE tenant_id=$1 AND id=$2 AND $3=ANY(paired_node_macs)`,
-				[tenant, hub.id, mac]
-			);
+					[tenant, hub.id, mac]
+				);
 				await db.query(
 					`UPDATE kage_device_states SET dirty=true,updated_at=now() WHERE tenant_id=$1 AND client_id IN
 					(SELECT m.client_id FROM kage_node_client_mappings m JOIN kage_nodes n ON n.tenant_id=m.tenant_id AND n.id=m.node_id WHERE n.tenant_id=$1 AND n.hub_id=$2 AND n.mac_address=$3)`,
@@ -346,21 +352,33 @@ export async function ingest(
 
 		if (typeof presence.online !== 'boolean' || typeof presence.session_id !== 'string') return;
 
-		const security = ['locked', 'unlocked', 'logging_off', 'unknown'].includes(String(presence.security_state))
+		const security = ['locked', 'unlocked', 'logging_off', 'unknown'].includes(
+			String(presence.security_state)
+		)
 			? presence.security_state
 			: 'unknown';
+		const sessionResumed =
+			presence.online === true &&
+			security === 'unlocked' &&
+			(client.security_state !== 'unlocked' || client.connection_state !== 'online');
 		await pool.query(
-			`UPDATE kage_clients SET connection_state=$4,last_seen=now(),presence_seen_at=now(),security_state=$5,security_updated_at=now()
+			`UPDATE kage_clients SET connection_state=$4,last_seen=now(),presence_seen_at=now(),security_state=$5,security_updated_at=now(),
+				policy_runtime=CASE WHEN $6 THEN '{}'::jsonb ELSE policy_runtime END,
+				last_input_at=CASE WHEN $6 THEN now() ELSE last_input_at END,
+				activity_seen_at=CASE WHEN $6 THEN now() ELSE activity_seen_at END
             WHERE tenant_id=$1 AND id=$2 AND presence_session=$3`,
 			[
 				tenant,
 				client.id,
 				presence.session_id,
 				presence.online ? 'online' : 'offline',
-				presence.online ? security : 'unknown'
+				presence.online ? security : 'unknown',
+				sessionResumed
 			]
 		);
-		if (presence.online === true) await recordActivity(tenant, client.id, presence);
+		if (presence.online === true && !sessionResumed) {
+			await recordActivity(tenant, client.id, presence);
+		}
 
 		return;
 	}

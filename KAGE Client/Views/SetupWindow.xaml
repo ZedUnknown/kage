@@ -484,7 +484,7 @@
                                                     <StackPanel x:Name="RegistrationNoticeTrack" Orientation="Horizontal" Canvas.Top="3">
                                                         <StackPanel.RenderTransform><TranslateTransform/></StackPanel.RenderTransform>
                                                         <StackPanel x:Name="RegistrationNoticeSegment" Orientation="Horizontal">
-                                                            <TextBlock x:Name="RegistrationNoticeText" Text="This PC's MQTT username and token must be added under Clients in KAGE Admin before you enter them here." Foreground="#F4F2F0" FontSize="13" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+                                                            <TextBlock x:Name="RegistrationNoticeText" Text="This PC must exist under Clients in KAGE Admin with Confirm external provisioning enabled before you enter its MQTT credentials here." Foreground="#F4F2F0" FontSize="13" TextWrapping="NoWrap" VerticalAlignment="Center"/>
                                                             <Border x:Name="RegistrationNoticeSeparator" Width="1.5" Height="22" Background="{StaticResource SetupRed}" Margin="20,0" VerticalAlignment="Center"/>
                                                         </StackPanel>
                                                     </StackPanel>

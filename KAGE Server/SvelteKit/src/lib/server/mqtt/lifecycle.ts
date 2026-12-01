@@ -4,11 +4,20 @@ import { integer, text, uuid } from '../validation.ts';
 
 export const protocolVersion = 1;
 export const capabilities = ['command_lifecycle_v1', 'presence_v1', 'security_state_v1'];
-export const activeStatuses = ['queued', 'dispatching', 'published', 'received', 'executing', 'unconfirmed'];
+export const activeStatuses = [
+	'queued',
+	'dispatching',
+	'published',
+	'received',
+	'executing',
+	'unconfirmed'
+];
 const terminal = ['executed', 'failed', 'cancelled', 'rejected', 'expired', 'superseded'];
 
 export function reportStatus(current: string, incoming: string) {
-	if (!['received', 'executing', 'executed', 'failed', 'cancelled', 'rejected'].includes(incoming)) {
+	if (
+		!['received', 'executing', 'executed', 'failed', 'cancelled', 'rejected'].includes(incoming)
+	) {
 		throw new Error('Invalid command report');
 	}
 	if (terminal.includes(current)) return current;
@@ -40,7 +49,7 @@ export async function recordReport(
 	const incoming = text(data.status, 'status', 32);
 	const message = typeof data.message === 'string' ? data.message.slice(0, 512) : '';
 	const result = await db.query(
-		'SELECT status,version,report FROM kage_commands WHERE tenant_id=$1 AND client_id=$2 AND id=$3 FOR UPDATE',
+		'SELECT status,version,kind,report FROM kage_commands WHERE tenant_id=$1 AND client_id=$2 AND id=$3 FOR UPDATE',
 		[tenant, client, id]
 	);
 	const command = result.rows[0];
@@ -69,6 +78,22 @@ export async function recordReport(
 	);
 	// Duplicate reports are harmless. A transport PUBACK never invokes this transition.
 	if (status !== command.status) {
+		const nextSecurity =
+			status === 'executed'
+				? command.kind === 'auto_lock' || command.kind === 'force_lock'
+					? 'locked'
+					: command.kind === 'auto_logout' || command.kind === 'force_logout'
+						? 'logging_off'
+						: null
+				: null;
+		if (nextSecurity) {
+			await db.query(
+				`UPDATE kage_clients
+				 SET security_state=$3,security_updated_at=now(),policy_runtime='{}'::jsonb
+				 WHERE tenant_id=$1 AND id=$2`,
+				[tenant, client, nextSecurity]
+			);
+		}
 		await db.query('INSERT INTO kage_events(tenant_id,kind,detail) VALUES ($1,$2,$3)', [
 			tenant,
 			'client.command_report',

@@ -1,4 +1,4 @@
-﻿using KAGE_Client.Models;
+using KAGE_Client.Models;
 using KAGE_Client.Services;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -406,43 +406,14 @@ public partial class MainWindow : FluentWindow, INotifyPropertyChanged {
     private async void BreakOutButton_Click(object sender, RoutedEventArgs e) {
         if (_isClosed || _returningToSetup) return;
         if (!ProvisioningPassword.IsValidHash(_config.ProvisioningPasswordHash)) {
-            System.Windows.MessageBox.Show(this,
-                "Ask your administrator to open Device setup and show the force provisioning password. Connect this Client to KAGE to receive it.",
-                "Break out");
+            BreakoutDialog.ShowNotice(
+                this,
+                "Provisioning password unavailable",
+                "Ask your administrator to open the provisioning portal and show the force provisioning password. Connect this Client to KAGE to receive it."
+            );
             return;
         }
-        var password = new System.Windows.Controls.PasswordBox();
-        var message = new System.Windows.Controls.TextBlock {
-            Text = "Enter the force provisioning password to clear this Client’s saved configuration.",
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
-        };
-        var confirm = new System.Windows.Controls.Button {
-            Content = "Clear configuration", IsDefault = true, Margin = new Thickness(0, 12, 0, 0)
-        };
-        var cancel = new System.Windows.Controls.Button {
-            Content = "Cancel", IsCancel = true, Margin = new Thickness(0, 8, 0, 0)
-        };
-        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(20) };
-        panel.Children.Add(message);
-        panel.Children.Add(password);
-        panel.Children.Add(confirm);
-        panel.Children.Add(cancel);
-        var dialog = new Window {
-            Owner = this, Title = "Break out", Width = 380,
-            SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel
-        };
-        System.Windows.Automation.AutomationProperties.SetName(password, "Force provisioning password");
-        dialog.Loaded += (_, _) => password.Focus();
-        confirm.Click += (_, _) => {
-            if (ProvisioningPassword.Matches(password.Password, _config.ProvisioningPasswordHash)) dialog.DialogResult = true;
-            else {
-                message.Text = "Incorrect force provisioning password. Try again.";
-                password.Clear();
-                password.Focus();
-            }
-        };
-        if (dialog.ShowDialog() != true || _returningToSetup || _isClosed) return;
+        if (!BreakoutDialog.PromptPassword(this, _config.ProvisioningPasswordHash!) || _returningToSetup || _isClosed) return;
         _returningToSetup = true;
         try {
             if (_provisioningSave != null) await _provisioningSave;
@@ -450,7 +421,11 @@ public partial class MainWindow : FluentWindow, INotifyPropertyChanged {
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             _returningToSetup = false;
-            System.Windows.MessageBox.Show(this, "Could not clear the saved configuration. Check access and try again.", "Break out");
+            BreakoutDialog.ShowNotice(
+                this,
+                "Break out failed",
+                "Could not clear the saved configuration. Check access and try again."
+            );
             return;
         }
         OpenSetup(new SetupWindow());

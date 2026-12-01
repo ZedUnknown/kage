@@ -6,7 +6,7 @@ import { clientTopics } from './mqtt/acl.ts';
 import { decrypt, digest, encrypt } from './security.ts';
 import { InputError, object, text, uuid } from './validation.ts';
 import { all } from '@wordlist/english-eff/all';
-import { RandomWords } from "@wordlist/random";
+import { RandomWords } from '@wordlist/random';
 
 const randomWG = new RandomWords(all);
 
@@ -131,6 +131,9 @@ async function audit(db: pg.PoolClient, admin: Account, action: string, id: stri
 	);
 }
 
+type ExportScope = 'all' | 'unprovisioned' | 'provisioned' | 'selected';
+const EXPORT_SCOPES = new Set<ExportScope>(['all', 'unprovisioned', 'provisioned', 'selected']);
+
 async function exportBroker(
 	admin: Account,
 	input: Record<string, unknown>,
@@ -138,6 +141,32 @@ async function exportBroker(
 ) {
 	const id = uuid(input.id);
 	const tenant = admin.tenant_id;
+	if (input.include_server !== undefined && typeof input.include_server !== 'boolean') {
+		throw new InputError('Invalid include_server option.');
+	}
+	const includeServer =
+		typeof input.include_server === 'boolean' ? input.include_server : !authentication;
+	const scope =
+		input.scope === undefined ? (authentication ? 'unprovisioned' : 'all') : input.scope;
+	if (typeof scope !== 'string' || !EXPORT_SCOPES.has(scope as ExportScope)) {
+		throw new InputError('Invalid export device filter.');
+	}
+	let deviceIds: string[] = [];
+	if (scope === 'selected') {
+		if (input.device_ids !== undefined && !Array.isArray(input.device_ids)) {
+			throw new InputError('Invalid device selection.');
+		}
+		deviceIds = [
+			...new Set(
+				(Array.isArray(input.device_ids) ? input.device_ids : []).map((entry) => uuid(entry))
+			)
+		];
+		if (deviceIds.length > 500) throw new InputError('Too many selected devices.');
+		if (!deviceIds.length && !includeServer) {
+			throw new InputError('Select at least one device or include the admin account.');
+		}
+	}
+
 	return transaction(async (db) => {
 		const broker = (
 			await db.query(
@@ -146,34 +175,55 @@ async function exportBroker(
 			)
 		).rows[0];
 		if (!broker) throw new InputError('Broker not found', 404);
-		const { rows } = await db.query<Device>(
-			`${devices} WHERE d.tenant_id=$1 AND d.broker_id=$2 AND d.status<>'revoked'
-			AND (NOT $3 OR d.status='generated') ORDER BY d.username`,
-			[tenant, id, authentication]
-		);
+		const statusFilter =
+			scope === 'unprovisioned'
+				? "AND d.status='generated'"
+				: scope === 'provisioned'
+					? "AND d.status='admin_confirmed'"
+					: '';
+		const deviceFilter =
+			scope === 'selected' ? 'AND (d.hub_id=ANY($3::uuid[]) OR d.client_id=ANY($3::uuid[]))' : '';
+		const queryParams = scope === 'selected' ? [tenant, id, deviceIds] : [tenant, id];
+		const { rows } =
+			scope === 'selected' && !deviceIds.length
+				? { rows: [] as Device[] }
+				: await db.query<Device>(
+						`${devices} WHERE d.tenant_id=$1 AND d.broker_id=$2 AND d.status<>'revoked'
+						${statusFilter} ${deviceFilter} ORDER BY d.username`,
+						queryParams
+					);
 		if (authentication) {
 			const credentials = rows.map((device) => ({
 				username: device.username,
 				password: decrypt(device.token_encrypted, `${tenant}:${device.id}`)
 			}));
-			if (input.include_server === true) {
+			if (includeServer) {
 				credentials.unshift({
 					username: broker.username,
 					password: decrypt(broker.password_encrypted, `${tenant}:${id}`)
 				});
 			}
-			if (!credentials.length)
-				throw new InputError('There are no pending device credentials to export.', 409);
+			if (!credentials.length) {
+				throw new InputError(
+					scope === 'unprovisioned'
+						? 'There are no pending device credentials to export.'
+						: 'There are no matching device credentials to export.',
+					409
+				);
+			}
 			const content = csv(credentials, ['username', 'password'], input.columns);
 			await audit(db, admin, 'broker.export_authentication', id);
 			return attachment(content, 'emqx-authentication.csv', 'text/csv; charset=utf-8');
 		}
-		const rules = topicRows(broker.username, serverPublish, serverSubscribe);
+		const rules = includeServer ? topicRows(broker.username, serverPublish, serverSubscribe) : [];
 		for (const device of rows) {
 			const topics = device.pc_id
 				? clientTopics(device.username, device.hub_code, device.pc_id)
 				: hubTopics(device.hub_code);
 			rules.push(...topicRows(device.username, topics.publish, topics.subscribe));
+		}
+		if (!rules.length) {
+			throw new InputError('There are no matching devices or admin rules to export.', 409);
 		}
 		const content = csv(rules, ['username', 'topic', 'action', 'access'], input.columns);
 		await audit(db, admin, 'broker.export_authorization', id);
@@ -304,7 +354,7 @@ async function managePortal(admin: Account, input: Record<string, unknown>, orig
 	const fileId = input.file === undefined ? null : uuid(input.file);
 	const username = `setup-${randomBytes(2).toString('hex')}`;
 	// const password = randomBytes(16).toString('base64url');
-	const password = (await randomWG.generate(3)).join("-");
+	const password = (await randomWG.generate(3)).join('-');
 	return transaction(async (db) => {
 		const hub = await db.query('SELECT id FROM kage_hubs WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [
 			tenant,

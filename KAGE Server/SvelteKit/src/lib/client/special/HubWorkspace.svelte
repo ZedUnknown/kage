@@ -93,14 +93,20 @@
 		onpairing: () => void;
 	} = $props();
 
+	type HubFilter = ConnectionFilter | 'not_provisioned';
 	let nodeId = $state<string | null>(null);
 	let search = $state('');
 	let hubSearch = $state('');
-	let hubStatus = $state<ConnectionFilter>('all');
+	let hubStatus = $state<HubFilter>('all');
+	let unprovisionedCount = $derived(
+		hubs.filter((item) => item.credential_status !== 'admin_confirmed').length
+	);
 	let filteredHubs = $derived(
-		hubs.filter(
-			(item) => hubStatus === 'all' || connectionStatus(item.connection_state) === hubStatus
-		)
+		hubs.filter((item) => {
+			if (hubStatus === 'all') return true;
+			if (hubStatus === 'not_provisioned') return item.credential_status !== 'admin_confirmed';
+			return connectionStatus(item.connection_state) === hubStatus;
+		})
 	);
 	let hubQuery = $derived(hubSearch.trim());
 	let hubResults = $derived(
@@ -207,7 +213,19 @@
 		matches={hubResults.matches.size}
 		total={filteredHubs.length}
 	/>
-	<ConnectionFilters items={hubs} label="Filter hubs by status" bind:value={hubStatus} />
+	<ConnectionFilters
+		items={hubs}
+		label="Filter hubs by status"
+		extra={[
+			{
+				value: 'not_provisioned',
+				label: 'Not provisioned',
+				count: unprovisionedCount,
+				color: 'var(--warning)'
+			}
+		]}
+		bind:value={hubStatus}
+	/>
 	<div class="hub-grid">
 		{#each hubResults.items as item (item.id)}
 			<a
@@ -223,7 +241,10 @@
 					<strong class="hub-name" title={item.name}
 						><SearchHighlight text={item.name} query={hubQuery} /></strong
 					>
-					<span class="hub-state-badge" class:online={connectionStatus(item.connection_state) === 'online'}>
+					<span
+						class="hub-state-badge"
+						class:online={connectionStatus(item.connection_state) === 'online'}
+					>
 						<StatusDot />
 						<span class="hub-status">{item.connection_state || 'Unknown'}</span>
 					</span>
@@ -273,7 +294,7 @@
 		{:else}
 			<p class="empty">
 				{#if hubs.length}
-					No hubs are {hubStatus}.
+					{hubStatus === 'not_provisioned' ? 'No unprovisioned hubs.' : `No hubs are ${hubStatus}.`}
 				{:else}
 					No hubs registered. Register your first hub below to get started.
 				{/if}
@@ -315,7 +336,10 @@
 						<span class="core-heading"
 							><span class="core-icon" aria-hidden="true"><TreeView properties="size-5" /></span
 							><span class="device-kind">Hub</span>
-							<span class="core-status" class:online={['online', 'connected'].includes(hub.connection_state)}>
+							<span
+								class="core-status"
+								class:online={['online', 'connected'].includes(hub.connection_state)}
+							>
 								<StatusDot />{hub.connection_state}
 							</span>
 						</span>
@@ -353,9 +377,7 @@
 										</span>
 										<span class="node-meta"
 											><span class="pair-state" class:paired={item.paired}
-												><StatusDot />{item.paired
-													? 'Paired'
-													: 'Unpaired'}
+												><StatusDot />{item.paired ? 'Paired' : 'Unpaired'}
 											</span><span
 												class="occupancy-state"
 												class:occupied={item.occupancy === 'occupied'}
@@ -560,7 +582,7 @@
 									title={`${node.paired ? 'Unpair' : 'Delete'} ${node.mac_address}?`}
 									message={node.paired
 										? 'This creates an unpair request. Approve it in Pairing, then wait for hub confirmation. Confirmation removes the PC to Chair Node mapping. You can delete the saved node record after unpairing completes.'
-								: 'This permanently removes the node record and its pairing requests from KAGE.'}
+										: 'This permanently removes the node record and its pairing requests from KAGE.'}
 									disabled={busy}
 									onconfirm={(toasterId) =>
 										onaction(
@@ -572,7 +594,7 @@
 								{#if node.paired}<DeleteAction
 										label="Force unpair"
 										title={`Force unpair ${node.mac_address}?`}
-								message="This clears the Node's pairing and workstation mapping in KAGE. If the Hub still has the pairing saved, you can review and restore it from Pairing."
+										message="This clears the Node's pairing and workstation mapping in KAGE. If the Hub still has the pairing saved, you can review and restore it from Pairing."
 										disabled={busy}
 										onconfirm={(toasterId) =>
 											onaction('nodes', { action: 'force_unpair', id: node.id }, toasterId)}
@@ -660,7 +682,16 @@
 					>
 						<h3>Hub settings</h3>
 						<div class="settings-actions">
-							{#if hub.credential_status !== 'admin_confirmed'}
+							{#if hub.credential_status === 'admin_confirmed'}
+								<ConfirmationAction
+									label="Deprovision"
+									title={`Deprovision ${hub.name} (${hub.hub_id})?`}
+									message="This resets provisioning confirmation in KAGE so the hub is marked unprovisioned, blocking hub messages, pairing requests, and commands without rotating or revoking its token. Confirm provisioning again to reconnect it."
+									disabled={busy}
+									onconfirm={(toasterId) =>
+										onaction('hubs', { action: 'deprovision', id: hub.id }, toasterId)}
+								/>
+							{:else}
 								<button
 									type="button"
 									disabled={busy}

@@ -363,7 +363,10 @@ export async function ingest(
 			(client.security_state !== 'unlocked' || client.connection_state !== 'online');
 		await pool.query(
 			`UPDATE kage_clients SET connection_state=$4,last_seen=now(),presence_seen_at=now(),security_state=$5,security_updated_at=now(),
-				policy_runtime=CASE WHEN $6 THEN '{}'::jsonb ELSE policy_runtime END,
+				policy_runtime=CASE
+					WHEN $5='unlocked' AND security_state='locked' THEN '{"restart_after_unlock":true}'::jsonb
+					WHEN $6 THEN policy_runtime - 'presence' - 'activity'
+					ELSE policy_runtime END,
 				last_input_at=CASE WHEN $6 THEN now() ELSE last_input_at END,
 				activity_seen_at=CASE WHEN $6 THEN now() ELSE activity_seen_at END
             WHERE tenant_id=$1 AND id=$2 AND presence_session=$3`,

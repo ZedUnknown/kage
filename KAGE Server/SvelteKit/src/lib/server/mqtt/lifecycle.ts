@@ -38,6 +38,15 @@ export async function activeCommand(tenant: string, client: string, version: num
 		: null;
 }
 
+export function cancelledPolicyEpisode(payload: unknown) {
+	if (!payload || typeof payload !== 'object') return { reason: null, episode: null };
+	const data = payload as Record<string, unknown>;
+	const reason = data.reason === 'presence' || data.reason === 'activity' ? data.reason : null;
+	const episode = reason && typeof data.episode === 'string' ? data.episode : null;
+
+	return { reason, episode };
+}
+
 export async function recordReport(
 	db: pg.PoolClient,
 	tenant: string,
@@ -49,7 +58,7 @@ export async function recordReport(
 	const incoming = text(data.status, 'status', 32);
 	const message = typeof data.message === 'string' ? data.message.slice(0, 512) : '';
 	const result = await db.query(
-		'SELECT status,version,kind,report FROM kage_commands WHERE tenant_id=$1 AND client_id=$2 AND id=$3 FOR UPDATE',
+		'SELECT status,version,kind,payload,report FROM kage_commands WHERE tenant_id=$1 AND client_id=$2 AND id=$3 FOR UPDATE',
 		[tenant, client, id]
 	);
 	const command = result.rows[0];
@@ -92,6 +101,17 @@ export async function recordReport(
 				 SET security_state=$3,security_updated_at=now(),policy_runtime='{}'::jsonb
 				 WHERE tenant_id=$1 AND id=$2`,
 				[tenant, client, nextSecurity]
+			);
+		} else if (status === 'cancelled' && ['auto_lock', 'auto_logout'].includes(command.kind)) {
+			const { reason, episode } = cancelledPolicyEpisode(command.payload);
+			await db.query(
+				`UPDATE kage_clients
+				 SET last_input_at=now(),activity_seen_at=now(),
+				 policy_runtime=CASE WHEN $3::text IS NOT NULL AND $4::text IS NOT NULL
+					 THEN jsonb_set(COALESCE(policy_runtime,'{}'::jsonb), ARRAY[$3::text], to_jsonb($4::text), true)
+					 ELSE policy_runtime END
+				 WHERE tenant_id=$1 AND id=$2`,
+				[tenant, client, reason, episode]
 			);
 		}
 		await db.query('INSERT INTO kage_events(tenant_id,kind,detail) VALUES ($1,$2,$3)', [

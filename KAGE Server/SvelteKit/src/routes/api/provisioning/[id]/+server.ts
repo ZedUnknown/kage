@@ -3,11 +3,9 @@ import type { RequestHandler } from './$types';
 import { rateLimit } from '#lib/server/auth.ts';
 import { failure, readBody } from '#lib/server/http.ts';
 import { accessPortal } from '#lib/server/provisioning.ts';
-import { InputError } from '#lib/server/validation.ts';
 
-export const POST: RequestHandler = async ({ params, request, url, getClientAddress }) => {
+export const POST: RequestHandler = async ({ params, request, getClientAddress }) => {
 	try {
-		if (url.protocol !== 'https:') throw new InputError('Setup downloads require HTTPS.', 403);
 		const input = await readBody(request);
 		const download = input.action === 'download';
 		await rateLimit(

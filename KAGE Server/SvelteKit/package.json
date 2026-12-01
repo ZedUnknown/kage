@@ -48,6 +48,8 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"dependencies": {
+		"@wordlist/english-eff": "^1.0.1",
+		"@wordlist/random": "^5.0.0",
 		"mqtt": "^5.16.0",
 		"pg": "^8.23.1",
 		"svelte-sonner": "^1.2.3",
